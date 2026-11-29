@@ -10,11 +10,11 @@
         <relativePath/>
         <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.cool</groupId>
-    <artifactId>cool-admin</artifactId>
+    <groupId>com.hpwtop</groupId>
+    <artifactId>little-ledger-java</artifactId>
     <version>8.0.0</version>
-    <name>cool-admin</name>
-    <description>cool admin for java</description>
+    <name>little-ledger-admin</name>
+    <description>little ledger admin for java</description>
     <properties>
         <java.version>17</java.version>
         <lombok.version>1.18.34</lombok.version>

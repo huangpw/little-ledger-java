@@ -1,0 +1,10 @@
+package com.hpwtop.modules.[(${module})].service[(${subModule}?'.'+${subModule}:'')];
+
+import com.hpwtop.core.base.BaseService;
+import com.hpwtop.modules.[(${module})].entity[(${subModule}?'.'+${subModule}:'')].[(${entity})]Entity;
+
+/**
+ * [(${name})]
+ */
+public interface [(${entity})]Service extends BaseService<[(${entity})]Entity> {
+}

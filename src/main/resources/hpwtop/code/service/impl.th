@@ -1,0 +1,14 @@
+package com.hpwtop.modules.[(${module})].service[(${subModule}?'.'+${subModule}:'')].impl;
+
+import com.hpwtop.core.base.BaseServiceImpl;
+import com.hpwtop.modules.[(${module})].entity[(${subModule}?'.'+${subModule}:'')].[(${entity})]Entity;
+import com.hpwtop.modules.[(${module})].mapper[(${subModule}?'.'+${subModule}:'')].[(${entity})]Mapper;
+import com.hpwtop.modules.[(${module})].service[(${subModule}?'.'+${subModule}:'')].[(${entity})]Service;
+import org.springframework.stereotype.Service;
+
+/**
+ * [(${name})]
+ */
+@Service
+public class [(${entity})]ServiceImpl extends BaseServiceImpl<[(${entity})]Mapper, [(${entity})]Entity> implements [(${entity})]Service {
+}

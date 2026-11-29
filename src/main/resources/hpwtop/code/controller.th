@@ -1,0 +1,22 @@
+package com.hpwtop.modules.[(${module})].controller.[(${type})][(${subModule}?'.'+${subModule}:'')];
+
+import cn.hutool.json.JSONObject;
+import com.hpwtop.core.annotation.HpwtopRestController;
+import com.hpwtop.core.base.BaseController;
+import com.hpwtop.core.enums.Apis;
+import com.hpwtop.modules.[(${module})].entity[(${subModule}?'.'+${subModule}:'')].[(${entity})]Entity;
+import com.hpwtop.modules.[(${module})].service[(${subModule}?'.'+${subModule}:'')].[(${entity})]Service;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * [(${name})]
+ */
+@Tag(name = "[(${name})]", description = "[(${name})]")
+@HpwtopRestController(api = {Apis.ADD, Apis.DELETE, Apis.UPDATE, Apis.PAGE, Apis.LIST, Apis.INFO})
+public class [(${upperType})][(${entity})]Controller extends BaseController<[(${entity})]Service, [(${entity})]Entity> {
+    @Override
+    protected void init(HttpServletRequest request, JSONObject requestParams) {
+
+    }
+}

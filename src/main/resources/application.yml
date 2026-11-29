@@ -8,7 +8,7 @@ server:
 
 spring:
   application:
-    name: cool-admin-java
+    name: hpwtop-admin-java
   profiles:
     active: @spring.active@
   thymeleaf:
@@ -56,7 +56,7 @@ spring:
       org:
         quartz:
           scheduler:
-            instanceName: CoolScheduler
+            instanceName: HpwtopScheduler
             instanceId: AUTO
           jobStore:
             class: org.springframework.scheduling.quartz.LocalDataSourceJobStore
@@ -112,13 +112,13 @@ mybatis-flex:
   #  configuration:
   #MyBatis Mapper 所对应的 XML 文件位置，如果在 Mapper 中有自定义的方法（XML 中有自定义的实现），需要进行该配置，指定 Mapper 所对应的 XML 文件位置
   mapper-locations: [ "classpath*:/mapper/**/*.xml" ]
-  type-aliases-package: com.cool.**.entity.*
+  type-aliases-package: com.hpwtop.**.entity.*
   global-config:
     print-banner: false
 
 
-# Cool相关配置
-cool:
+# Hpwtop相关配置
+hpwtop:
   # 缓存名称
   cacheName: comm
   plugin:

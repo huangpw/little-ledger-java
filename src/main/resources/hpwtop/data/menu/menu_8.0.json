@@ -1,0 +1,40 @@
+[
+  {
+    "name": "数据管理",
+    "router": null,
+    "perms": null,
+    "type": 0,
+    "icon": "icon-data",
+    "orderNum": 7,
+    "viewPath": null,
+    "keepAlive": true,
+    "isShow": true,
+    "childMenus": [
+      {
+        "name": "字典管理",
+        "router": "/dict/list",
+        "perms": null,
+        "type": 1,
+        "icon": "icon-dict",
+        "orderNum": 3,
+        "viewPath": "modules/dict/views/list.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": [
+          {
+            "name": "字典类型",
+            "router": null,
+            "perms": "dict:type:delete,dict:type:update,dict:type:info,dict:type:list,dict:type:page,dict:type:add",
+            "type": 2,
+            "icon": null,
+            "orderNum": 0,
+            "viewPath": null,
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": []
+          }
+        ]
+      }
+    ]
+  }
+]

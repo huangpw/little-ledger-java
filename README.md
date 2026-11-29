@@ -94,7 +94,7 @@ spring:
 
 注：项目使用到了[Mybatis-Flex 的Apt功能](https://mybatis-flex.com/zh/others/apt.html)，如果启动报错，请先执行`mvn compile`编译
 
-1、启动文件：`src/main/java/com/cool/CoolApplication.java`
+1、启动文件：`src/main/java/com/hpwtop/HpwtopApplication.java`
 
 2、启动完成后，访问：[http://localhost:8001](http://localhost:8001)
 

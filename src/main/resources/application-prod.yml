@@ -10,8 +10,8 @@ auto-table:
   # 启用自动维护表功能
   enable: false
 
-# Cool相关配置
-cool:
+# Hpwtop相关配置
+hpwtop:
   # 初始化数据
   initData: false
 
@@ -24,4 +24,4 @@ springdoc:
 # 设置日志级别
 logging:
   level:
-    com.cool: error
+    com.hpwtop: error

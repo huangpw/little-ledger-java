@@ -21,7 +21,7 @@ import java.util.Properties;
 
 import javax.sql.DataSource;
 
-import com.cool.core.util.DatabaseDialectUtils;
+import com.hpwtop.core.util.DatabaseDialectUtils;
 import org.quartz.Calendar;
 import org.quartz.JobDetail;
 import org.quartz.Scheduler;
