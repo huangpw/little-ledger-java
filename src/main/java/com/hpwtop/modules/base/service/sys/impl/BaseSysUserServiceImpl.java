@@ -87,8 +87,10 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
             .leftJoin(BASE_SYS_DEPARTMENT_ENTITY)
             .on(BASE_SYS_USER_ENTITY.DEPARTMENT_ID.eq(BASE_SYS_DEPARTMENT_ENTITY.ID));
 
-        // 不显示admin用户
-        qw.and(BASE_SYS_USER_ENTITY.USERNAME.ne("admin"));
+        // 超级管理员可以在用户列表中查看自己的账号
+        if (!HpwtopSecurityUtil.isSuperAdmin()) {
+            qw.and(BASE_SYS_USER_ENTITY.USERNAME.ne("admin"));
+        }
         // 筛选状态
         qw.and(BASE_SYS_USER_ENTITY.STATUS.eq(status, status != null));
         // 搜索关键字
@@ -108,7 +110,9 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
         } else {
             qw.groupBy(BASE_SYS_USER_ENTITY.ID);
         }
-        return mapper.paginate(page, qw);
+        Page<BaseSysUserEntity> result = mapper.paginate(page, qw);
+        result.getRecords().forEach(user -> user.setPassword(null));
+        return result;
     }
 
     @Override
@@ -141,6 +145,15 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
         entity.setPassword(MD5.create().digestHex(entity.getPassword()));
         super.add(requestParams, entity);
         return entity.getId();
+    }
+
+    @Override
+    public boolean delete(JSONObject requestParams, Long... ids) {
+        for (Long id : ids) {
+            BaseSysUserEntity user = getById(id);
+            HpwtopPreconditions.check(user != null && "admin".equals(user.getUsername()), "非法操作");
+        }
+        return super.delete(requestParams, ids);
     }
 
     @Override
@@ -183,7 +196,7 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
         userEntity.setPassword(null);
         
         
-        userEntity.setRoleIdList(List.of(roleIdList));
+        userEntity.setRoleIdList(roleIdList == null ? List.of() : List.of(roleIdList));
         userEntity.setDepartmentName(departmentEntity != null ? departmentEntity.getName() : userEntity.getDepartmentName()  );
         
         return userEntity;
