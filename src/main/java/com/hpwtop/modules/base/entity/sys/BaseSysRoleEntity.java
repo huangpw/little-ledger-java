@@ -30,6 +30,9 @@ public class BaseSysRoleEntity extends BaseEntity<BaseSysRoleEntity> {
     @ColumnDefine(comment = "备注")
     private String remark;
 
+    @ColumnDefine(comment = "数据权限范围（1=全部数据，2=部门及子部门，3=本部门，4=本人数据，5=自定义部门）", defaultValue = "4")
+    private Integer dataScope;
+
     @ColumnDefine(comment = "数据权限是否关联上下级", defaultValue = "1")
     private Integer relevance;
 

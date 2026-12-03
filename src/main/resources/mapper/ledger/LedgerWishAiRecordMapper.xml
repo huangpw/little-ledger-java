@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerWishAiRecordMapper">
+    <sql id="Base_Column_List">
+        id, user_id, ledger_id,
+        image_urls, image_count,
+        recognized_name, recognized_amount, currency_code, recognized_category,
+        recognized_tags, brand, model_spec, recognized_remark, confidence,
+        recognize_status, model_name, raw_response, error_msg, cost_ms, total_tokens,
+        is_adopted, wish_id,
+        is_deleted, created_at, updated_at
+    </sql>
+</mapper>

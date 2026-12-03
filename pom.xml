@@ -26,6 +26,7 @@
         <springdoc-openapi.version>2.5.0</springdoc-openapi.version>
         <perf4j.version>0.9.16</perf4j.version>
         <weixin-java.version>4.7.0</weixin-java.version>
+        <qcloud-cos.version>5.6.283</qcloud-cos.version>
     </properties>
 
     <dependencies>
@@ -150,6 +151,18 @@
             <groupId>org.perf4j</groupId>
             <artifactId>perf4j</artifactId>
             <version>${perf4j.version}</version>
+        </dependency>
+        <!-- 腾讯云对象存储 COS SDK -->
+        <dependency>
+            <groupId>com.qcloud</groupId>
+            <artifactId>cos_api</artifactId>
+            <version>${qcloud-cos.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.bouncycastle</groupId>
+                    <artifactId>bcprov-jdk15on</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 

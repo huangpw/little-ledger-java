@@ -172,6 +172,9 @@ public class I18nGenerator {
     }
 
     private void extracted(String prefix, Map<String, String> dataMap) {
+        if (languages == null || languages.isEmpty()) {
+            return;
+        }
         languages.forEach(language -> {
             String key = prefix + language;
             if (!i18nUtil.exist(key)) {

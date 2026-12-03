@@ -1,5 +1,6 @@
 package com.hpwtop.core.file.strategy;
 
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
@@ -9,6 +10,7 @@ import com.hpwtop.core.config.LocalFileProperties;
 import com.hpwtop.core.exception.HpwtopException;
 import com.hpwtop.core.exception.HpwtopPreconditions;
 import com.hpwtop.modules.plugin.entity.PluginInfoEntity;
+import com.hpwtop.modules.space.service.SpaceInfoService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.util.ArrayList;
@@ -17,14 +19,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+@Slf4j
 @Component("localFileUploadStrategy")
 @RequiredArgsConstructor
 public class LocalFileUploadStrategy implements FileUploadStrategy {
 
     final private LocalFileProperties localFileProperties;
+
+    final private SpaceInfoService spaceInfoService;
 
     /**
      * 上传文件
@@ -45,13 +51,27 @@ public class LocalFileUploadStrategy implements FileUploadStrategy {
             String absoluteUploadFolder = localFileProperties.getAbsoluteUploadFolder();
             String fullPath = absoluteUploadFolder + "/" + date;
             FileUtil.mkdir(fullPath);
+            Integer classifyId = request != null && StrUtil.isNotBlank(request.getParameter("classifyId"))
+                ? Convert.toInt(request.getParameter("classifyId"), null)
+                : null;
             for (MultipartFile file : files) {
-                // 保存文件
-                String fileName = StrUtil.uuid().replaceAll("-", "") + getExtensionName(
-                    Objects.requireNonNull(file.getOriginalFilename()));
-                file.transferTo(new File(fullPath
-                    + "/" + fileName));
-                fileUrls.add(baseUrl + "/" + date + "/" + fileName);
+                if (file == null || file.isEmpty()) {
+                    continue;
+                }
+                String originalFilename = Objects.requireNonNullElse(file.getOriginalFilename(), "");
+                String fileId = StrUtil.uuid().replaceAll("-", "");
+                String fileName = fileId + getExtensionName(originalFilename);
+                String relativePath = date + "/" + fileName;
+                file.transferTo(new File(fullPath + "/" + fileName));
+                String fileUrl = baseUrl + "/" + relativePath;
+                fileUrls.add(fileUrl);
+                try {
+                    spaceInfoService.recordUploadedFile(
+                        fileUrl, relativePath, originalFilename, file.getContentType(),
+                        file.getSize(), fileId, classifyId);
+                } catch (Exception e) {
+                    log.warn("本地文件上传成功，但写入 space_info 失败: {}", fileUrl, e);
+                }
             }
             if (fileUrls.size() == 1) {
                 return fileUrls.get(0);

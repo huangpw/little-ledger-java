@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerAccountTypeMapper">
+    <sql id="activeDescendants">
+        is_deleted = FALSE
+        AND (ancestors = #{oldPath} OR ancestors LIKE #{oldPath} || ',%')
+    </sql>
+
+    <update id="lockForTreeWrite">
+        LOCK TABLE ledger_account_type IN SHARE ROW EXCLUSIVE MODE
+    </update>
+
+    <select id="selectLongestDescendantPath" resultType="int">
+        SELECT COALESCE(MAX(char_length(ancestors)), 0)
+        FROM ledger_account_type
+        WHERE <include refid="activeDescendants"/>
+    </select>
+
+    <update id="updateDescendantPaths">
+        UPDATE ledger_account_type
+        SET ancestors = #{newPath} || substring(ancestors FROM char_length(#{oldPath}) + 1),
+            level = level + #{levelDelta},
+            updated_by = #{operatorId}
+        WHERE <include refid="activeDescendants"/>
+    </update>
+</mapper>

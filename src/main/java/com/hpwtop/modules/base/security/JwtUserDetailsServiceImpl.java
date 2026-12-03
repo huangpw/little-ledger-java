@@ -2,6 +2,7 @@ package com.hpwtop.modules.base.security;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.hpwtop.core.cache.HpwtopCache;
+import com.hpwtop.core.security.DataScopeContext;
 import com.hpwtop.core.security.jwt.JwtUser;
 import com.hpwtop.modules.base.entity.sys.BaseSysUserEntity;
 import com.hpwtop.modules.base.service.sys.BaseSysPermsService;
@@ -41,6 +42,7 @@ public class JwtUserDetailsServiceImpl implements UserDetailsService {
         for (String perm : perms) {
             authority.add(new SimpleGrantedAuthority(perm));
         }
+        DataScopeContext dataScope = baseSysPermsService.resolveDataScope(sysUserEntity.getId());
         Long[] departmentIds = baseSysPermsService.getDepartmentIdsByRoleIds(sysUserEntity.getId());
         JwtUser jwtUser = new JwtUser(sysUserEntity.getId(), sysUserEntity.getUsername(), sysUserEntity.getPassword(),
             authority,
@@ -51,6 +53,7 @@ public class JwtUserDetailsServiceImpl implements UserDetailsService {
             sysUserEntity.getPasswordV());
         hpwtopCache.set("admin:userInfo:" + sysUserEntity.getId(), sysUserEntity);
         hpwtopCache.set("admin:department:" + sysUserEntity.getId(), departmentIds);
+        hpwtopCache.set("admin:dataScope:" + sysUserEntity.getId(), dataScope);
         hpwtopCache.set("admin:roleIds:" + sysUserEntity.getId(), roleIds);
         return jwtUser;
     }

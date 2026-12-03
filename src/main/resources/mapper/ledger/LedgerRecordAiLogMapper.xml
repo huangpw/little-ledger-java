@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerRecordAiLogMapper">
+    <sql id="Base_Column_List">
+        id, user_id, ledger_id,
+        image_url, direction, recognized_amount, currency_code,
+        recognized_category_name, matched_category_id,
+        recognized_account_name, matched_account_id,
+        recognized_date, recognized_time, include_in_total, merchant_name, recognized_remark, confidence,
+        recognize_status, model_name, raw_response, error_msg, cost_ms, total_tokens,
+        is_adopted, record_id,
+        is_deleted, created_at, updated_at
+    </sql>
+
+    <select id="lockRecord" resultType="long" useCache="false" flushCache="true">
+        SELECT id FROM ledger_record_ai_log WHERE id = #{id} FOR UPDATE
+    </select>
+</mapper>

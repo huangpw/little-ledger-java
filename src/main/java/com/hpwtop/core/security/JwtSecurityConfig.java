@@ -62,6 +62,7 @@ public class JwtSecurityConfig {
                                             ignoredUrlsProperties.getAdminAuthUrls().toArray(String[]::new))
                                     .permitAll();
                             conf.requestMatchers("/admin/**").authenticated();
+                            conf.requestMatchers("/ledger/**").authenticated();
                             conf.requestMatchers("/app/**").hasRole(UserTypeEnum.APP.name());
                         })
                 .headers(config -> config.frameOptions(FrameOptionsConfig::disable))

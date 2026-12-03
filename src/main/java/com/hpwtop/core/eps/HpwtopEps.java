@@ -318,8 +318,8 @@ public class HpwtopEps {
     }
 
     private void entity() {
-        // 扫描所有的实体类
-        Set<Class<?>> classes = ClassUtil.scanPackageByAnnotation("", Table.class);
+        // 仅扫描项目自身包下的实体类，避免扫描第三方多版本签名 JAR（如 BouncyCastle META-INF/versions/9）触发 SecurityException
+        Set<Class<?>> classes = ClassUtil.scanPackageByAnnotation("com.hpwtop", Table.class);
         classes.forEach(e -> {
             // 获得属性
             Field[] fields = getAllDeclaredFields(e);

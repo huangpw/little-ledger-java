@@ -1,6 +1,7 @@
 package com.hpwtop.modules.base.service.sys;
 
 import cn.hutool.core.lang.Dict;
+import com.hpwtop.core.security.DataScopeContext;
 import com.hpwtop.modules.base.entity.sys.BaseSysMenuEntity;
 import com.hpwtop.modules.base.entity.sys.BaseSysUserEntity;
 import java.util.List;
@@ -164,5 +165,15 @@ public interface BaseSysPermsService {
      * @param roleId 角色ID
      */
     void refreshPermsByRoleId(Long roleId);
+
+    /**
+     * 解析并计算指定后台用户合并后的数据权限上下文
+     */
+    DataScopeContext resolveDataScope(Long userId);
+
+    /**
+     * 获取当前登录后台用户的数据权限上下文（优先读取缓存）
+     */
+    DataScopeContext getCurrentDataScope();
 
 }

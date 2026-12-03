@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerWishVaultMapper">
+    <sql id="Base_Column_List">
+        id, user_id, ledger_id, wish_id,
+        direction, amount, currency_code,
+        from_account_id, to_account_id,
+        saved_amount_after, source_type, enable_weekly_plan,
+        biz_time, biz_date, note,
+        is_deleted, created_by, created_at, updated_by, updated_at
+    </sql>
+
+    <select id="adjustWishSavedAmount" resultType="java.math.BigDecimal" useCache="false" flushCache="true">
+        UPDATE ledger_wish
+        SET saved_amount = GREATEST(saved_amount + #{delta}, 0.00),
+            updated_by = #{operatorId}
+        WHERE id = #{wishId}
+          AND is_deleted = FALSE
+        RETURNING saved_amount
+    </select>
+</mapper>

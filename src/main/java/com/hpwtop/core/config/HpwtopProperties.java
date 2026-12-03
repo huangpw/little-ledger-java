@@ -20,4 +20,7 @@ public class HpwtopProperties {
     // 文件配置
     @NestedConfigurationProperty
     private FileProperties file;
+    // AI 大模型配置
+    @NestedConfigurationProperty
+    private AiProperties ai;
 }

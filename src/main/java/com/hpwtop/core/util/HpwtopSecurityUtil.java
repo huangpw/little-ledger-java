@@ -63,8 +63,9 @@ public class HpwtopSecurityUtil {
      * @param username    用户名
      */
     public static void adminLogout(Long adminUserId, String username) {
-        hpwtopCache.del("admin:department:" + adminUserId, "admin:passwordVersion:" + adminUserId,
-            "admin:userInfo:" + adminUserId, "admin:userDetails:" + username);
+        hpwtopCache.del("admin:department:" + adminUserId, "admin:dataScope:" + adminUserId,
+            "admin:passwordVersion:" + adminUserId, "admin:userInfo:" + adminUserId,
+            "admin:userDetails:" + username);
     }
 
     /**

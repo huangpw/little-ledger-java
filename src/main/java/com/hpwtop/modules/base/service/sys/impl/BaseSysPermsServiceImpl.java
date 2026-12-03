@@ -11,6 +11,8 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.hpwtop.core.cache.HpwtopCache;
+import com.hpwtop.core.enums.UserTypeEnum;
+import com.hpwtop.core.security.DataScopeContext;
 import com.hpwtop.core.util.HpwtopSecurityUtil;
 import com.hpwtop.core.util.SpringContextUtils;
 import com.hpwtop.modules.base.entity.sys.*;
@@ -42,21 +44,109 @@ public class BaseSysPermsServiceImpl implements BaseSysPermsService {
 
     final private BaseSysDepartmentMapper baseSysDepartmentMapper;
 
+    final private BaseSysRoleMapper baseSysRoleMapper;
+
     final private ExecutorService cachedThreadPool;
 
     @Override
+    public DataScopeContext resolveDataScope(Long userId) {
+        DataScopeContext scope = DataScopeContext.builder().currentUserId(userId).build();
+        if (userId == null || userId <= 0) {
+            return scope;
+        }
+        BaseSysUserEntity user = baseSysUserMapper.selectOneById(userId);
+        if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+            return scope;
+        }
+        if ("admin".equals(user.getUsername())) {
+            return DataScopeContext.all(userId);
+        }
+        List<BaseSysUserRoleEntity> assignments = baseSysUserRoleMapper.selectListByQuery(
+            QueryWrapper.create().eq(BaseSysUserRoleEntity::getUserId, userId));
+        Set<Long> roleIds = new LinkedHashSet<>();
+        assignments.forEach(assignment -> roleIds.add(assignment.getRoleId()));
+        roleIds.remove(null);
+        if (roleIds.isEmpty()) {
+            return DataScopeContext.selfOnly(userId);
+        }
+        List<BaseSysRoleEntity> roles = baseSysRoleMapper.selectListByQuery(
+            QueryWrapper.create().in(BaseSysRoleEntity::getId, roleIds));
+        Set<Long> customRoleIds = new LinkedHashSet<>();
+        Set<Long> descendantRoots = new LinkedHashSet<>();
+        scope.setIncludeSelf(true);
+        for (BaseSysRoleEntity role : roles) {
+            int mode = role.getDataScope() == null ? DataScopeContext.SCOPE_SELF_ONLY : role.getDataScope();
+            if (Long.valueOf(1L).equals(role.getId()) || "SUPER_ADMIN".equals(role.getLabel())
+                || mode == DataScopeContext.SCOPE_ALL) {
+                return DataScopeContext.all(userId);
+            }
+            if (mode == DataScopeContext.SCOPE_DEPT_AND_CHILD || mode == DataScopeContext.SCOPE_DEPT_ONLY) {
+                Long departmentId = user.getDepartmentId();
+                if (departmentId != null && departmentId > 0) {
+                    scope.getDepartmentIds().add(departmentId);
+                    if (mode == DataScopeContext.SCOPE_DEPT_AND_CHILD) {
+                        descendantRoots.add(departmentId);
+                    }
+                }
+            } else if (mode == DataScopeContext.SCOPE_CUSTOM_DEPT) {
+                customRoleIds.add(role.getId());
+            }
+        }
+        if (!customRoleIds.isEmpty()) {
+            baseSysRoleDepartmentMapper.selectListByQuery(QueryWrapper.create()
+                .in(BaseSysRoleDepartmentEntity::getRoleId, customRoleIds)).stream()
+                .map(BaseSysRoleDepartmentEntity::getDepartmentId)
+                .filter(id -> id != null && id > 0)
+                .forEach(scope.getDepartmentIds()::add);
+        }
+        if (!descendantRoots.isEmpty()) {
+            List<BaseSysDepartmentEntity> departments = baseSysDepartmentMapper.selectAll();
+            boolean expanded;
+            do {
+                expanded = false;
+                for (BaseSysDepartmentEntity department : departments) {
+                    if (department.getId() != null && descendantRoots.contains(department.getParentId())) {
+                        expanded |= descendantRoots.add(department.getId());
+                    }
+                }
+            } while (expanded);
+            scope.getDepartmentIds().addAll(descendantRoots);
+        }
+        if (!scope.getDepartmentIds().isEmpty()) {
+            baseSysUserMapper.selectListByQuery(QueryWrapper.create()
+                .in(BaseSysUserEntity::getDepartmentId, scope.getDepartmentIds())
+                .eq(BaseSysUserEntity::getStatus, 1)).stream()
+                .map(BaseSysUserEntity::getId)
+                .filter(Objects::nonNull)
+                .forEach(scope.getUserIds()::add);
+        }
+        scope.getUserIds().add(userId);
+        return scope;
+    }
+
+    @Override
+    public DataScopeContext getCurrentDataScope() {
+        Long userId = HpwtopSecurityUtil.getCurrentUserId();
+        if (HpwtopSecurityUtil.getCurrentUserType() != UserTypeEnum.ADMIN) {
+            return DataScopeContext.selfOnly(userId);
+        }
+        Object cached = hpwtopCache.get("admin:dataScope:" + userId);
+        if (cached instanceof DataScopeContext scope && Objects.equals(scope.getCurrentUserId(), userId)) {
+            return scope;
+        }
+        DataScopeContext scope = resolveDataScope(userId);
+        hpwtopCache.set("admin:dataScope:" + userId, scope, 60);
+        return scope;
+    }
+
+    @Override
     public Long[] loginDepartmentIds() {
-        String username = HpwtopSecurityUtil.getAdminUsername();
-        if (username.equals("admin")) {
+        DataScopeContext scope = getCurrentDataScope();
+        if (scope.isAll()) {
             return baseSysDepartmentMapper.selectAll().stream().map(BaseSysDepartmentEntity::getId)
                 .toArray(Long[]::new);
-        } else {
-            Long[] roleIds = getRoles(username);
-            return baseSysRoleDepartmentMapper
-                .selectListByQuery(
-                    QueryWrapper.create().in(BaseSysRoleDepartmentEntity::getRoleId, (Object) roleIds))
-                .stream().map(BaseSysRoleDepartmentEntity::getDepartmentId).toArray(Long[]::new);
         }
+        return scope.getDepartmentIds().toArray(Long[]::new);
     }
 
     @Override
@@ -79,8 +169,12 @@ public class BaseSysPermsServiceImpl implements BaseSysPermsService {
 
     @Override
     public Long[] getDepartmentIdsByRoleIds(Long userId) {
-        Long[] roleIds = getRoles(userId);
-        return getLongs(roleIds);
+        DataScopeContext scope = resolveDataScope(userId);
+        if (scope.isAll()) {
+            return baseSysDepartmentMapper.selectAll().stream().map(BaseSysDepartmentEntity::getId)
+                .toArray(Long[]::new);
+        }
+        return scope.getDepartmentIds().toArray(Long[]::new);
     }
 
     @Override
@@ -182,11 +276,13 @@ public class BaseSysPermsServiceImpl implements BaseSysPermsService {
         // 更新菜单权限
         baseSysRoleMenuMapper.deleteByQuery(QueryWrapper.create().eq(BaseSysRoleMenuEntity::getRoleId, roleId));
         List<BaseSysRoleMenuEntity> batchRoleMenuList = new ArrayList<>();
-        for (Long menuId : menuIdList) {
-            BaseSysRoleMenuEntity roleMenuEntity = new BaseSysRoleMenuEntity();
-            roleMenuEntity.setRoleId(roleId);
-            roleMenuEntity.setMenuId(menuId);
-            batchRoleMenuList.add(roleMenuEntity);
+        if (menuIdList != null) {
+            for (Long menuId : menuIdList) {
+                BaseSysRoleMenuEntity roleMenuEntity = new BaseSysRoleMenuEntity();
+                roleMenuEntity.setRoleId(roleId);
+                roleMenuEntity.setMenuId(menuId);
+                batchRoleMenuList.add(roleMenuEntity);
+            }
         }
         if (ObjectUtil.isNotEmpty(batchRoleMenuList)) {
             baseSysRoleMenuMapper.insertBatch(batchRoleMenuList);
@@ -195,11 +291,13 @@ public class BaseSysPermsServiceImpl implements BaseSysPermsService {
         baseSysRoleDepartmentMapper
             .deleteByQuery(QueryWrapper.create().eq(BaseSysRoleDepartmentEntity::getRoleId, roleId));
         List<BaseSysRoleDepartmentEntity> batchRoleDepartmentList = new ArrayList<>();
-        for (Long departmentId : departmentIds) {
-            BaseSysRoleDepartmentEntity roleDepartmentEntity = new BaseSysRoleDepartmentEntity();
-            roleDepartmentEntity.setRoleId(roleId);
-            roleDepartmentEntity.setDepartmentId(departmentId);
-            batchRoleDepartmentList.add(roleDepartmentEntity);
+        if (departmentIds != null) {
+            for (Long departmentId : departmentIds) {
+                BaseSysRoleDepartmentEntity roleDepartmentEntity = new BaseSysRoleDepartmentEntity();
+                roleDepartmentEntity.setRoleId(roleId);
+                roleDepartmentEntity.setDepartmentId(departmentId);
+                batchRoleDepartmentList.add(roleDepartmentEntity);
+            }
         }
         if (ObjectUtil.isNotEmpty(batchRoleDepartmentList)) {
             baseSysRoleDepartmentMapper.insertBatch(batchRoleDepartmentList);
@@ -231,6 +329,7 @@ public class BaseSysPermsServiceImpl implements BaseSysPermsService {
 
     @Override
     public void refreshPerms(Long userId) {
+        hpwtopCache.del("admin:dataScope:" + userId);
         BaseSysUserEntity baseSysUserEntity = baseSysUserMapper.selectOneById(userId);
         if (baseSysUserEntity != null && baseSysUserEntity.getStatus() != 0) {
             SpringContextUtils.getBean(UserDetailsService.class).loadUserByUsername(baseSysUserEntity.getUsername());

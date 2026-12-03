@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerAiPromptMapper">
+    <sql id="Base_Column_List">
+        id, prompt_code, prompt_name, model_name,
+        system_prompt, user_prompt, temperature,
+        status, remark, is_deleted, created_at, updated_at
+    </sql>
+</mapper>

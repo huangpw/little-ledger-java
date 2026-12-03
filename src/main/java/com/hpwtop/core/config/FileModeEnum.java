@@ -4,7 +4,10 @@ package com.hpwtop.core.config;
  * 文件模式
  */
 public enum FileModeEnum {
-    LOCAL("local", "local", "本地"), CLOUD("cloud", "oss", "云存储"), OTHER("other", "other", "其他");
+    LOCAL("local", "local", "本地"),
+    COS("cos", "cos", "腾讯云COS"),
+    CLOUD("cloud", "oss", "云存储"),
+    OTHER("other", "other", "其他");
 
     private String value;
 

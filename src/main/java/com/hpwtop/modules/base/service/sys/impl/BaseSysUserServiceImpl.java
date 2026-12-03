@@ -17,6 +17,7 @@ import com.hpwtop.core.base.BaseServiceImpl;
 import com.hpwtop.core.base.ModifyEnum;
 import com.hpwtop.core.cache.HpwtopCache;
 import com.hpwtop.core.exception.HpwtopPreconditions;
+import com.hpwtop.core.security.DataScopeContext;
 import com.hpwtop.core.util.HpwtopSecurityUtil;
 import com.hpwtop.core.util.DatabaseDialectUtils;
 import com.hpwtop.modules.base.entity.sys.BaseSysDepartmentEntity;
@@ -53,14 +54,18 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
         String keyWord = requestParams.getStr("keyWord");
         Integer status = requestParams.getInt("status");
         Long[] departmentIds = requestParams.get("departmentIds", Long[].class);
-        HpwtopPreconditions.checkEmpty(departmentIds);
+        DataScopeContext scope = baseSysPermsService.getCurrentDataScope();
+        boolean selfOnly = !scope.isAll() && scope.getDepartmentIds().isEmpty();
         Collection<Long> intersectionDep = Convert.toList(Long.class, departmentIds);
-        if (!HpwtopSecurityUtil.isSuperAdmin()) {
-            // 用户的部门权限
-            Long[] permsDepartmentArr = baseSysPermsService.getDepartmentIdsByUserId(HpwtopSecurityUtil.getCurrentUserId());
-            HpwtopPreconditions.returnNoData(permsDepartmentArr);
-            // 取交集
-            intersectionDep = CollUtil.intersection(Convert.toList(Long.class, departmentIds), Convert.toList(Long.class, permsDepartmentArr));
+        if (!scope.isAll() && !selfOnly) {
+            if (ArrayUtil.isNotEmpty(departmentIds)) {
+                intersectionDep = CollUtil.intersection(
+                    Convert.toList(Long.class, departmentIds),
+                    scope.getDepartmentIds()
+                );
+            } else {
+                intersectionDep = scope.getDepartmentIds();
+            }
             HpwtopPreconditions.returnNoData(intersectionDep);
         }
 
@@ -98,8 +103,12 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
             qw.and(BASE_SYS_USER_ENTITY.NAME.like(keyWord)
                 .or(BASE_SYS_USER_ENTITY.USERNAME.like(keyWord)));
         }
-        // 过滤部门权限
-        qw.and(BASE_SYS_USER_ENTITY.DEPARTMENT_ID.in(intersectionDep, ArrayUtil.isNotEmpty(intersectionDep)));
+        // 过滤数据权限（本人数据仅查自己，部门类范围按部门交集过滤）
+        if (selfOnly) {
+            qw.and(BASE_SYS_USER_ENTITY.ID.eq(scope.getCurrentUserId()));
+        } else {
+            qw.and(BASE_SYS_USER_ENTITY.DEPARTMENT_ID.in(intersectionDep, CollUtil.isNotEmpty(intersectionDep)));
+        }
         if (DatabaseDialectUtils.isPostgresql()) {
             // 兼容postgresql
             qw.groupBy("base_sys_user.id","base_sys_user.create_time","base_sys_user.department_id",
@@ -135,6 +144,13 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
         UpdateChain.of(BaseSysUserEntity.class)
             .set(BaseSysUserEntity::getDepartmentId, departmentId)
             .in(BaseSysUserEntity::getId, (Object) userIds).update();
+        if (userIds != null) {
+            for (Long uid : userIds) {
+                if (uid != null) {
+                    baseSysPermsService.refreshPerms(uid);
+                }
+            }
+        }
     }
 
     @Override

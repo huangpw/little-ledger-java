@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerTransferMapper">
+    <sql id="Base_Column_List">
+        id, user_id, ledger_id, transfer_type, from_account_id, to_account_id,
+        amount, fee_amount, currency_code, from_balance_after, to_balance_after,
+        transfer_time, transfer_date, source_type, remark, attachment_urls,
+        is_deleted, created_by, created_at, updated_by, updated_at
+    </sql>
+
+    <select id="adjustAccountBalance" resultType="java.math.BigDecimal" useCache="false" flushCache="true">
+        UPDATE ledger_account
+        SET current_balance = current_balance + #{delta},
+            updated_by = #{operatorId}
+        WHERE id = #{accountId}
+          AND is_deleted = FALSE
+        RETURNING current_balance
+    </select>
+</mapper>

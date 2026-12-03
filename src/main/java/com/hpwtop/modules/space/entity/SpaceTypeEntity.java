@@ -16,6 +16,9 @@ public class SpaceTypeEntity extends BaseEntity<SpaceTypeEntity> {
     @ColumnDefine(comment = "类别名称", notNull = true)
     private String name;
 
+    @ColumnDefine(comment = "分类编码", length = 64)
+    private String code;
+
     @ColumnDefine(comment = "父分类ID")
     private Integer parentId;
 }

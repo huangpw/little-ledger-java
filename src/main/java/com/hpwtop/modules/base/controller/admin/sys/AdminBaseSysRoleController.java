@@ -31,7 +31,7 @@ public class AdminBaseSysRoleController extends BaseController<BaseSysRoleServic
                     w.in(BASE_SYS_ROLE_ENTITY.ID.getName(), new JSONArray(o).toList(Long.class));
                 }
             });
-        }, !isAdmin).and(BASE_SYS_ROLE_ENTITY.LABEL.ne("admin"))));
+        }, !isAdmin).and(BASE_SYS_ROLE_ENTITY.LABEL.ne("SUPER_ADMIN", !isAdmin))));
     }
 
 }

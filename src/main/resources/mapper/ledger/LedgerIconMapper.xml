@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerIconMapper">
+    <sql id="Base_Column_List">
+        id, scene, group_name, icon_name, icon_code, icon_type,
+        sort_order, status, is_deleted, created_at, updated_at
+    </sql>
+
+    <select id="selectDistinctGroups" resultType="java.lang.String">
+        SELECT group_name
+        FROM ledger_icon
+        WHERE is_deleted = FALSE
+        <if test="scene != null and scene != ''">
+            AND scene = #{scene}
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        GROUP BY group_name
+        ORDER BY MIN(sort_order) ASC, group_name ASC
+    </select>
+</mapper>

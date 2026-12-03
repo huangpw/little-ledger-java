@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerReminderMapper">
+    <sql id="Base_Column_List">
+        id, user_id, ledger_id,
+        is_enabled, remind_time, timezone,
+        repeat_mode, repeat_days,
+        smart_skip_recorded, weekend_light_mode, weekend_remind_time,
+        sound_code, haptic_enabled,
+        notify_title, notify_content,
+        follow_sleep_focus, vacation_enabled, vacation_start_date, vacation_end_date,
+        last_notified_date, last_notified_at,
+        is_deleted, created_by, created_at, updated_by, updated_at
+    </sql>
+</mapper>

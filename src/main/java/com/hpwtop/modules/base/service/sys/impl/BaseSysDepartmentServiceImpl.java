@@ -2,7 +2,7 @@ package com.hpwtop.modules.base.service.sys.impl;
 
 import cn.hutool.json.JSONObject;
 import com.hpwtop.core.base.BaseServiceImpl;
-import com.hpwtop.core.util.HpwtopSecurityUtil;
+import com.hpwtop.core.security.DataScopeContext;
 import com.hpwtop.modules.base.entity.sys.BaseSysDepartmentEntity;
 import com.hpwtop.modules.base.entity.sys.BaseSysUserEntity;
 import com.hpwtop.modules.base.mapper.sys.BaseSysDepartmentMapper;
@@ -41,14 +41,14 @@ public class BaseSysDepartmentServiceImpl extends
 
     @Override
     public List<BaseSysDepartmentEntity> list(JSONObject requestParams, QueryWrapper queryWrapper) {
-        String username = HpwtopSecurityUtil.getAdminUsername();
+        DataScopeContext scope = baseSysPermsService.getCurrentDataScope();
         Long[] loginDepartmentIds = baseSysPermsService.loginDepartmentIds();
-        if (loginDepartmentIds != null && loginDepartmentIds.length == 0) {
+        if (!scope.isAll() && (loginDepartmentIds == null || loginDepartmentIds.length == 0)) {
             return new ArrayList<>();
         }
         List<BaseSysDepartmentEntity> list = this.list(
             QueryWrapper.create()
-                .in(BaseSysDepartmentEntity::getId, loginDepartmentIds, !username.equals("admin"))
+                .in(BaseSysDepartmentEntity::getId, loginDepartmentIds, !scope.isAll())
                 .orderBy(BaseSysDepartmentEntity::getOrderNum, false));
         list.forEach(e -> {
             List<BaseSysDepartmentEntity> parentDepartment = list.stream()
