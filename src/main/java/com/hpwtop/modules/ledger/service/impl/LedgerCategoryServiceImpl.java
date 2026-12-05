@@ -5,8 +5,12 @@ import com.hpwtop.core.exception.HpwtopException;
 import com.hpwtop.core.request.PageResult;
 import com.hpwtop.core.security.DataScopeHelper;
 import com.hpwtop.core.util.HpwtopSecurityUtil;
+import com.hpwtop.modules.base.entity.sys.BaseSysUserEntity;
+import com.hpwtop.modules.base.mapper.sys.BaseSysUserMapper;
 import com.hpwtop.modules.ledger.mapper.LedgerCategoryMapper;
 import com.hpwtop.modules.ledger.model.entity.LedgerCategoryEntity;
+import com.hpwtop.modules.user.entity.UserInfoEntity;
+import com.hpwtop.modules.user.mapper.UserInfoMapper;
 import com.hpwtop.modules.ledger.model.form.LedgerCategoryForm;
 import com.hpwtop.modules.ledger.model.form.LedgerCategoryQueryForm;
 import com.hpwtop.modules.ledger.service.LedgerCategoryService;
@@ -38,6 +42,8 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
     private static final Set<String> ICON_TYPES = Set.of("font", "svg", "url");
 
     private final LedgerCategoryMapper mapper;
+    private final BaseSysUserMapper sysUserMapper;
+    private final UserInfoMapper userInfoMapper;
     private final DataScopeHelper dataScopeHelper;
 
     @Override
@@ -201,12 +207,15 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
         if (entity == null) {
             throw new HpwtopException("收支分类不存在", 404);
         }
+        populateUserNames(List.of(entity));
         return entity;
     }
 
     @Override
     public List<LedgerCategoryEntity> list(Long operatorId, LedgerCategoryQueryForm form) {
-        return mapper.selectListByQuery(listQuery(operatorId, form));
+        List<LedgerCategoryEntity> records = mapper.selectListByQuery(listQuery(operatorId, form));
+        populateUserNames(records);
+        return records;
     }
 
     @Override
@@ -216,7 +225,63 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
         if (page < 1 || size < 1) {
             throw new HpwtopException("页码和每页条数必须大于 0", 400);
         }
-        return PageResult.of(mapper.paginate(page, size, listQuery(operatorId, form)));
+        var result = mapper.paginate(page, size, listQuery(operatorId, form));
+        populateUserNames(result.getRecords());
+        return PageResult.of(result);
+    }
+
+    private void populateUserNames(List<LedgerCategoryEntity> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Set<Long> userIds = new HashSet<>();
+        for (LedgerCategoryEntity item : list) {
+            if (item.getUserId() != null && item.getUserId() > SYSTEM_USER_ID) {
+                userIds.add(item.getUserId());
+            }
+        }
+        Map<Long, String> userNameMap = resolveUserNames(userIds);
+        for (LedgerCategoryEntity item : list) {
+            Long uid = item.getUserId();
+            if (uid == null || uid == SYSTEM_USER_ID) {
+                item.setUserName("系统预设");
+            } else {
+                item.setUserName(userNameMap.get(uid));
+            }
+        }
+    }
+
+    private Map<Long, String> resolveUserNames(Set<Long> userIds) {
+        Map<Long, String> result = new HashMap<>();
+        if (userIds == null || userIds.isEmpty()) {
+            return result;
+        }
+        for (BaseSysUserEntity user : sysUserMapper.selectListByIds(userIds)) {
+            String displayName = firstNonBlank(user.getName(), user.getNickName(), user.getUsername());
+            if (displayName != null) {
+                result.put(user.getId(), displayName);
+            }
+        }
+        Set<Long> remaining = new HashSet<>(userIds);
+        remaining.removeAll(result.keySet());
+        if (!remaining.isEmpty()) {
+            for (UserInfoEntity appUser : userInfoMapper.selectListByIds(remaining)) {
+                String displayName = firstNonBlank(appUser.getNickName(), appUser.getPhone());
+                if (displayName != null) {
+                    result.put(appUser.getId(), displayName);
+                }
+            }
+        }
+        return result;
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (StringUtils.hasText(value)) {
+                return value.strip();
+            }
+        }
+        return null;
     }
 
     @Override
