@@ -89,6 +89,10 @@ public class LedgerCategoryEntity {
     /** 最后更新时间。 */
     private OffsetDateTime updatedAt;
 
+    /** 所属用户名称（非持久化字段，按 userId 回填）。 */
+    @Column(ignore = true)
+    private String userName;
+
     /** 子节点列表（仅用于返回树形结构，不持久化）。 */
     @Column(ignore = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
