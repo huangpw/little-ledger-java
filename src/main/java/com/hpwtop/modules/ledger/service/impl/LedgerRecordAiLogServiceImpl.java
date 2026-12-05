@@ -191,11 +191,30 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
     @Transactional
     public LedgerRecordAiLogEntity recognize(Long operatorId, LedgerRecordAiLogRecognizeForm form) {
         requireUser(operatorId);
-        if (form == null || !StringUtils.hasText(form.getImageUrl())) {
+        List<String> cleanUrls = new java.util.ArrayList<>();
+        if (form != null && form.getImageUrls() != null) {
+            for (String u : form.getImageUrls()) {
+                if (StringUtils.hasText(u) && !cleanUrls.contains(u.strip())) {
+                    cleanUrls.add(u.strip());
+                }
+            }
+        }
+        if (form != null && StringUtils.hasText(form.getImageUrl())) {
+            String single = form.getImageUrl().strip();
+            if (!cleanUrls.contains(single)) {
+                cleanUrls.add(0, single);
+            }
+        }
+        if (cleanUrls.isEmpty()) {
             throw new HpwtopException("请先上传小票或账单截图", 400);
         }
-        String imageUrl = form.getImageUrl().strip();
-        validateLength(imageUrl, 500, "图片 URL");
+        if (cleanUrls.size() > 9) {
+            cleanUrls = cleanUrls.subList(0, 9);
+        }
+        for (String u : cleanUrls) {
+            validateLength(u, 500, "图片 URL");
+        }
+        String imageUrl = cleanUrls.get(0);
         long ledgerId = form.getLedgerId() != null && form.getLedgerId() >= 0 ? form.getLedgerId() : DEFAULT_LEDGER_ID;
         String promptCode = StringUtils.hasText(form.getPromptCode())
             ? form.getPromptCode().strip()
@@ -204,7 +223,9 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
         // 确保 space_type = AI 存在并记录到 space_info
         try {
             Integer aiClassifyId = spaceInfoService.ensureSpaceTypeByName(AI_SPACE_TYPE);
-            spaceInfoService.recordUploadedFile(imageUrl, imageUrl, null, "image/jpeg", 0L, null, aiClassifyId);
+            for (String u : cleanUrls) {
+                spaceInfoService.recordUploadedFile(u, u, null, "image/jpeg", 0L, null, aiClassifyId);
+            }
         } catch (Exception ignored) {
         }
 
@@ -272,7 +293,7 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
                 .model(configuredModel)
                 .systemPrompt(systemPrompt)
                 .userPrompt(userPrompt)
-                .imageUrls(List.of(imageUrl))
+                .imageUrls(cleanUrls)
                 .temperature(temperature)
                 .jsonObjectMode(true)
                 .build());
@@ -312,7 +333,7 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
             LedgerAccountEntity matchedAcct = matchAccount(accounts, acctName);
             if (matchedAcct != null) {
                 entity.setMatchedAccountId(matchedAcct.getId());
-                if (isAdminUser() && matchedAcct.getUserId() != null) {
+                if (com.hpwtop.modules.ledger.security.LedgerBookScope.current() == null && isAdminUser() && matchedAcct.getUserId() != null) {
                     entity.setUserId(matchedAcct.getUserId());
                 }
                 if (matchedAcct.getLedgerId() != null) {
@@ -351,7 +372,19 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
             entity.setErrorMsg(truncate(StringUtils.hasText(e.getMessage()) ? e.getMessage() : e.getClass().getSimpleName(), 500));
         }
 
-        mapper.insertSelective(entity);
+        if (form.getId() != null && form.getId() > 0) {
+            LedgerRecordAiLogEntity existing = findRecordForAccess(form.getId(), operatorId, isAdminUser());
+            if (!Boolean.TRUE.equals(existing.getIsAdopted()) && existing.getRecordId() == null) {
+                entity.setId(existing.getId());
+                entity.setUserId(existing.getUserId());
+                LedgerRecordAiLogEntity patch = UpdateEntity.ofNotNull(entity);
+                mapper.updateByQuery(patch, true, activeRecords().eq(LedgerRecordAiLogEntity::getId, existing.getId()));
+            } else {
+                mapper.insertSelective(entity);
+            }
+        } else {
+            mapper.insertSelective(entity);
+        }
         populateDetails(List.of(entity));
         return entity;
     }
@@ -511,7 +544,7 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
         LedgerAccountEntity account = draft.getMatchedAccountId() == null ? null
             : accountMapper.selectOneById(draft.getMatchedAccountId());
         if (account == null || Boolean.TRUE.equals(account.getIsDeleted())
-            || !draft.getUserId().equals(account.getUserId())
+            || ((com.hpwtop.modules.ledger.security.LedgerBookScope.current()==null || com.hpwtop.modules.ledger.security.LedgerBookScope.current().personal()) && !draft.getUserId().equals(account.getUserId()))
             || !draft.getLedgerId().equals(account.getLedgerId())) {
             throw new HpwtopException("请选择与草稿所属用户、账本一致的资金账户", 400);
         }

@@ -16,6 +16,9 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护外键、部分索引、约束和触发器。
 @Table(value = "ledger_record_ai_log", comment = "记账管理-AI识图记账记录表")
 public class LedgerRecordAiLogEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;

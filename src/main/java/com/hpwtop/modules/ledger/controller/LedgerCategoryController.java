@@ -44,8 +44,8 @@ public class LedgerCategoryController {
 
     @Operation(summary = "批量删除收支分类")
     @PostMapping("/delete")
-    public R<Void> delete(@RequestBody LedgerCategoryDeleteForm form) {
-        service.delete(HpwtopSecurityUtil.getCurrentUserId(), form.ids());
+    public R<Void> delete(@RequestBody(required = false) LedgerCategoryDeleteForm form) {
+        service.delete(HpwtopSecurityUtil.getCurrentUserId(), form == null ? null : form.ids());
         return R.ok();
     }
 

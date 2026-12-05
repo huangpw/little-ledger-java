@@ -4,10 +4,10 @@
     <sql id="Base_Column_List">
         id, user_id, ledger_id,
         wish_name, product_url, cover_url, source_type,
-        category_code, priority,
+        category_code, wish_tag, priority,
         currency_code, target_amount, initial_amount, saved_amount,
         plan_mode, monthly_save_amount, target_date,
-        auto_transfer_surplus, is_pinned_home, declaration,
+        auto_transfer_surplus, is_pinned_home, is_priority, declaration,
         status, achieved_at, purchased_at, sort_order,
         is_deleted, created_by, created_at, updated_by, updated_at
     </sql>

@@ -402,7 +402,7 @@ public class LedgerTransferServiceImpl implements LedgerTransferService {
         LedgerAccountEntity account = accountMapper.selectOneByQuery(
             QueryWrapper.create()
                 .eq(LedgerAccountEntity::getId, accountId)
-                .eq(LedgerAccountEntity::getUserId, ownerUserId)
+                .eq(LedgerAccountEntity::getUserId, ownerUserId, com.hpwtop.modules.ledger.security.LedgerBookScope.current() == null || com.hpwtop.modules.ledger.security.LedgerBookScope.current().personal())
                 .eq(LedgerAccountEntity::getIsDeleted, false));
         if (account == null || !Integer.valueOf(1).equals(account.getStatus())) {
             throw new HpwtopException(label + "不存在、已停用或不属于同一用户", 400);

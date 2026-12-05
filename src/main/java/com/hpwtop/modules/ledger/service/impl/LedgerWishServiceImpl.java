@@ -8,8 +8,11 @@ import com.hpwtop.core.util.HpwtopSecurityUtil;
 import com.hpwtop.modules.ledger.mapper.LedgerWishMapper;
 import com.hpwtop.modules.ledger.model.entity.LedgerWishEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerWishForm;
+import com.hpwtop.modules.ledger.model.form.LedgerWishLinkQueryForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishQueryForm;
+import com.hpwtop.modules.ledger.model.vo.LedgerWishDetailVO;
 import com.hpwtop.modules.ledger.model.vo.LedgerWishSummary;
+import com.hpwtop.modules.ledger.service.LedgerWishLinkService;
 import com.hpwtop.modules.ledger.service.LedgerWishService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -38,6 +41,7 @@ public class LedgerWishServiceImpl implements LedgerWishService {
 
     private final LedgerWishMapper mapper;
     private final DataScopeHelper dataScopeHelper;
+    private final LedgerWishLinkService wishLinkService;
 
     @Override
     @Transactional
@@ -69,6 +73,9 @@ public class LedgerWishServiceImpl implements LedgerWishService {
         if (!StringUtils.hasText(entity.getCategoryCode())) {
             entity.setCategoryCode("digital_3c");
         }
+        if (entity.getWishTag() == null) {
+            entity.setWishTag("");
+        }
         if (entity.getPriority() == null) {
             entity.setPriority(2);
         }
@@ -89,6 +96,9 @@ public class LedgerWishServiceImpl implements LedgerWishService {
         }
         if (entity.getIsPinnedHome() == null) {
             entity.setIsPinnedHome(false);
+        }
+        if (entity.getIsPriority() == null) {
+            entity.setIsPriority(false);
         }
         if (entity.getDeclaration() == null) {
             entity.setDeclaration("");
@@ -144,6 +154,27 @@ public class LedgerWishServiceImpl implements LedgerWishService {
 
     @Override
     @Transactional
+    public Long saveWithLinks(Long operatorId, LedgerWishForm form) {
+        requireUser(operatorId);
+        if (form == null) {
+            throw new HpwtopException("请求参数不能为空", 400);
+        }
+        Long wishId;
+        if (form.getId() != null && form.getId() > 0) {
+            update(operatorId, form);
+            wishId = form.getId();
+        } else {
+            wishId = add(operatorId, form);
+        }
+        LedgerWishEntity savedWish = findWishForAccess(wishId, operatorId, isAdminUser());
+        if (form.getLinks() != null) {
+            wishLinkService.syncWishLinks(operatorId, savedWish.getUserId(), wishId, form.getLinks());
+        }
+        return wishId;
+    }
+
+    @Override
+    @Transactional
     public void delete(Long operatorId, List<Long> ids) {
         requireUser(operatorId);
         if (ids == null || ids.isEmpty() || ids.stream().anyMatch(id -> id == null || id <= 0)) {
@@ -170,6 +201,17 @@ public class LedgerWishServiceImpl implements LedgerWishService {
             throw new HpwtopException("心愿 ID 无效", 400);
         }
         return findWishForAccess(id, operatorId, isAdminUser());
+    }
+
+    @Override
+    public LedgerWishDetailVO infoWithLinks(Long operatorId, Long id) {
+        LedgerWishEntity wish = info(operatorId, id);
+        LedgerWishDetailVO detail = new LedgerWishDetailVO();
+        BeanUtils.copyProperties(wish, detail);
+        LedgerWishLinkQueryForm query = new LedgerWishLinkQueryForm();
+        query.setWishId(wish.getId());
+        detail.setLinks(wishLinkService.list(operatorId, query));
+        return detail;
     }
 
     @Override
@@ -286,6 +328,9 @@ public class LedgerWishServiceImpl implements LedgerWishService {
                 .eq(LedgerWishEntity::getCategoryCode,
                     StringUtils.hasText(form.getCategoryCode()) ? form.getCategoryCode().strip() : null,
                     StringUtils.hasText(form.getCategoryCode()))
+                .eq(LedgerWishEntity::getWishTag,
+                    StringUtils.hasText(form.getWishTag()) ? form.getWishTag().strip() : null,
+                    StringUtils.hasText(form.getWishTag()))
                 .eq(LedgerWishEntity::getPriority, form.getPriority(), form.getPriority() != null)
                 .eq(LedgerWishEntity::getSourceType,
                     StringUtils.hasText(form.getSourceType()) ? form.getSourceType().strip() : null,
@@ -294,6 +339,7 @@ public class LedgerWishServiceImpl implements LedgerWishService {
                     StringUtils.hasText(form.getPlanMode()) ? form.getPlanMode().strip() : null,
                     StringUtils.hasText(form.getPlanMode()))
                 .eq(LedgerWishEntity::getIsPinnedHome, form.getIsPinnedHome(), form.getIsPinnedHome() != null)
+                .eq(LedgerWishEntity::getIsPriority, form.getIsPriority(), form.getIsPriority() != null)
                 .eq(LedgerWishEntity::getAutoTransferSurplus, form.getAutoTransferSurplus(),
                     form.getAutoTransferSurplus() != null);
 
@@ -379,6 +425,11 @@ public class LedgerWishServiceImpl implements LedgerWishService {
             String cat = changes.getCategoryCode().strip();
             validateLength(cat, 32, "心愿分类编码");
             changes.setCategoryCode(cat.isEmpty() ? null : cat);
+        }
+        if (changes.getWishTag() != null) {
+            String tag = changes.getWishTag().strip();
+            validateLength(tag, 64, "心愿标签");
+            changes.setWishTag(tag);
         }
         if (changes.getCurrencyCode() != null) {
             String currency = changes.getCurrencyCode().strip().toUpperCase(Locale.ROOT);

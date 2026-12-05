@@ -15,6 +15,8 @@ public class LedgerMessageUserQueryForm {
     /** 模糊查询关键字。 */
     private String keyWord;
 
+    /** 所属账本ID（0表示全局/平台消息，>0对应 ledger_book.id）。 */
+    private Long ledgerId;
     /** 消息ID。 */
     private Long messageId;
     /** 用户ID。 */

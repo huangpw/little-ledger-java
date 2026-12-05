@@ -108,7 +108,12 @@ public class HpwtopCache {
         if (type.equalsIgnoreCase(CacheType.CAFFEINE.name())) {
             Cache.ValueWrapper valueWrapper = cache.get(key);
             if (valueWrapper != null) {
-                return valueWrapper.get(); // 获取实际的缓存值
+                Object stored=valueWrapper.get();
+                if (stored instanceof ExpiringValue expiring) {
+                    if (expiring.expiresAt <= System.currentTimeMillis()) { cache.evict(key); return null; }
+                    return expiring.value;
+                }
+                return stored; // 获取实际的缓存值
             }
         }
         if (type.equalsIgnoreCase(CacheType.REDIS.name())) {
@@ -118,6 +123,19 @@ public class HpwtopCache {
             }
         }
         return null;
+    }
+
+    /** 原子占用限流键；Redis跨实例生效，Caffeine在当前实例生效。 */
+    public boolean putIfAbsent(String key, Object value, long ttlSeconds) {
+        if (type.equalsIgnoreCase(CacheType.REDIS.name())) {
+            return redisCache.putIfAbsent(cacheName, key.getBytes(), ObjectUtil.serialize(value),
+                Duration.ofSeconds(ttlSeconds)) == null;
+        }
+        synchronized (cache) {
+            if (getIfNullValue(key) != null) return false;
+            cache.put(key, new ExpiringValue(value, System.currentTimeMillis() + ttlSeconds * 1000));
+            return true;
+        }
     }
 
     /**
@@ -148,6 +166,12 @@ public class HpwtopCache {
         return this.cache;
     }
 
+    private static class ExpiringValue implements java.io.Serializable {
+        private final Object value;
+        private final long expiresAt;
+        private ExpiringValue(Object value, long expiresAt) { this.value=value; this.expiresAt=expiresAt; }
+    }
+
     /**
      * 普通缓存放入
      *
@@ -171,7 +195,7 @@ public class HpwtopCache {
         }
         if (type.equalsIgnoreCase(CacheType.CAFFEINE.name())) {
             // 放入缓存
-            cache.put(key, value);
+            cache.put(key, ttl > 0 ? new ExpiringValue(value, System.currentTimeMillis() + ttl * 1000) : value);
         } else if (type.equalsIgnoreCase(CacheType.REDIS.name())) {
             redisCache.put(cacheName, key.getBytes(), ObjectUtil.serialize(value),
                 java.time.Duration.ofSeconds(ttl));

@@ -3,6 +3,7 @@ package com.hpwtop.modules.ledger.model.form;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import lombok.Data;
 
 @Data
@@ -25,6 +26,8 @@ public class LedgerWishForm {
 
     /** 心愿所属分类编码。 */
     private String categoryCode;
+    /** 心愿标签编码（字典 wish_tag）。 */
+    private String wishTag;
     /** 优先级别（1=高优先级，2=日常心愿，3=长远梦想）。 */
     private Integer priority;
 
@@ -48,6 +51,8 @@ public class LedgerWishForm {
     private Boolean autoTransferSurplus;
     /** 是否在首页看板置顶展示。 */
     private Boolean isPinnedHome;
+    /** 是否设为优先心愿。 */
+    private Boolean isPriority;
     /** 心愿达成宣言/备忘录。 */
     private String declaration;
 
@@ -59,4 +64,6 @@ public class LedgerWishForm {
     private OffsetDateTime purchasedAt;
     /** 排序序号（升序）。 */
     private Integer sortOrder;
+    /** 多平台商品链接与比价列表（多表同时保存时使用）。 */
+    private List<LedgerWishLinkForm> links;
 }

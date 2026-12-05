@@ -1,9 +1,16 @@
 package com.hpwtop.modules.ledger.service.impl;
 
+import com.hpwtop.core.enums.UserTypeEnum;
 import com.hpwtop.core.exception.HpwtopException;
 import com.hpwtop.core.request.PageResult;
+import com.hpwtop.core.security.DataScopeHelper;
+import com.hpwtop.core.util.HpwtopSecurityUtil;
+import com.hpwtop.modules.base.entity.sys.BaseSysUserEntity;
+import com.hpwtop.modules.base.mapper.sys.BaseSysUserMapper;
 import com.hpwtop.modules.ledger.mapper.LedgerAccountTypeMapper;
 import com.hpwtop.modules.ledger.model.entity.LedgerAccountTypeEntity;
+import com.hpwtop.modules.user.entity.UserInfoEntity;
+import com.hpwtop.modules.user.mapper.UserInfoMapper;
 import com.hpwtop.modules.ledger.model.form.LedgerAccountTypeForm;
 import com.hpwtop.modules.ledger.model.form.LedgerAccountTypeQueryForm;
 import com.hpwtop.modules.ledger.service.LedgerAccountTypeService;
@@ -24,20 +31,50 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
     private static final long ROOT_ID = 0L;
+    private static final long SYSTEM_USER_ID = 0L;
+    private static final long GLOBAL_LEDGER_ID = 0L;
     private static final int MAX_PATH_LENGTH = 500;
     private static final Set<String> ICON_TYPES = Set.of("font", "svg", "url");
 
     private final LedgerAccountTypeMapper mapper;
+    private final BaseSysUserMapper sysUserMapper;
+    private final UserInfoMapper userInfoMapper;
+    private final DataScopeHelper dataScopeHelper;
 
     @Override
     @Transactional
     public Long add(LedgerAccountTypeForm form, Long operatorId) {
         LedgerAccountTypeEntity entity = validatedChanges(form, true);
+        boolean admin = isAdminUser();
+        boolean allScope = admin && dataScopeHelper.isAllDataScope();
+        if (Boolean.TRUE.equals(form.getIsSystem()) && !allScope) {
+            throw new HpwtopException("无权设置系统预设账户类型", 403);
+        }
+        long ownerUserId = admin
+            ? (form.getUserId() == null ? (allScope ? SYSTEM_USER_ID : operatorId) : form.getUserId())
+            : operatorId;
+        if (ownerUserId < SYSTEM_USER_ID) {
+            throw new HpwtopException("用户 ID 无效", 400);
+        }
+        if (ownerUserId == SYSTEM_USER_ID) {
+            if (!allScope) {
+                throw new HpwtopException("无权创建系统级账户类型", 403);
+            }
+        } else {
+            dataScopeHelper.assertCanAccessUser(operatorId, ownerUserId);
+        }
+
+        long ledgerId = entity.getLedgerId() == null ? GLOBAL_LEDGER_ID : entity.getLedgerId();
+        if (ledgerId < GLOBAL_LEDGER_ID) {
+            throw new HpwtopException("账本 ID 无效", 400);
+        }
         mapper.lockForTreeWrite();
-        validateUniqueTypeCode(entity.getTypeCode(), null);
+        validateUniqueTypeCode(ownerUserId, ledgerId, entity.getTypeCode(), null);
         long parentId = entity.getParentId() == null ? ROOT_ID : entity.getParentId();
-        setParent(entity, parentId, findParent(parentId));
+        setParent(entity, parentId, findParent(parentId, operatorId));
         entity.setId(null);
+        entity.setUserId(ownerUserId);
+        entity.setLedgerId(ledgerId);
         entity.setIsSystem(Boolean.TRUE.equals(form.getIsSystem()));
         entity.setIsPinned(Boolean.TRUE.equals(form.getIsPinned()));
         entity.setCreatedBy(operatorId);
@@ -50,11 +87,20 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
     @Transactional
     public void update(LedgerAccountTypeForm form, Long operatorId) {
         LedgerAccountTypeEntity changes = validatedChanges(form, false);
+        boolean admin = isAdminUser();
         mapper.lockForTreeWrite();
-        LedgerAccountTypeEntity current = info(changes.getId());
-        if (changes.getTypeCode() != null) {
-            validateUniqueTypeCode(changes.getTypeCode(), current.getId());
+        LedgerAccountTypeEntity current = findTypeForWrite(changes.getId(), operatorId, admin);
+        if (changes.getIsSystem() != null && !changes.getIsSystem().equals(current.getIsSystem())
+            && (!admin || !dataScopeHelper.isAllDataScope())) {
+            throw new HpwtopException("无权设置系统预设账户类型", 403);
         }
+        long effectiveLedgerId = changes.getLedgerId() != null
+            ? changes.getLedgerId()
+            : (current.getLedgerId() == null ? GLOBAL_LEDGER_ID : current.getLedgerId());
+        if (changes.getTypeCode() != null) {
+            validateUniqueTypeCode(current.getUserId(), effectiveLedgerId, changes.getTypeCode(), current.getId());
+        }
+        changes.setUserId(null);
         changes.setUpdatedBy(operatorId);
 
         Long parentId = changes.getParentId();
@@ -72,12 +118,13 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
         }
         Set<Long> targetIds = new HashSet<>(ids);
         mapper.lockForTreeWrite();
-        List<LedgerAccountTypeEntity> targets = mapper.selectListByQuery(
-            activeNodes().in(LedgerAccountTypeEntity::getId, targetIds));
+        QueryWrapper targetQuery = activeNodes().in(LedgerAccountTypeEntity::getId, targetIds);
+        dataScopeHelper.applyUserScope(targetQuery, operatorId, LedgerAccountTypeEntity::getUserId, LedgerAccountTypeEntity::getId);
+        List<LedgerAccountTypeEntity> targets = mapper.selectListByQuery(targetQuery);
         if (targets.size() != targetIds.size()) {
-            throw new HpwtopException("部分账户类型不存在", 404);
+            throw new HpwtopException("部分账户类型不存在或无权删除", 404);
         }
-        if (targets.stream().anyMatch(LedgerAccountTypeEntity::getIsSystem)) {
+        if (targets.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsSystem()))) {
             throw new HpwtopException("系统预设账户类型不能删除", 400);
         }
         long remainingChildren = mapper.selectCountByQuery(activeNodes()
@@ -98,17 +145,21 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
         if (id == null || id <= ROOT_ID) {
             throw new HpwtopException("账户类型 ID 无效", 400);
         }
-        LedgerAccountTypeEntity entity = mapper.selectOneByQuery(
-            activeNodes().eq(LedgerAccountTypeEntity::getId, id));
+        QueryWrapper query = readableNodes(HpwtopSecurityUtil.getCurrentUserId())
+            .eq(LedgerAccountTypeEntity::getId, id);
+        LedgerAccountTypeEntity entity = mapper.selectOneByQuery(query);
         if (entity == null) {
             throw new HpwtopException("账户类型不存在", 404);
         }
+        populateUserNames(List.of(entity));
         return entity;
     }
 
     @Override
     public List<LedgerAccountTypeEntity> list(LedgerAccountTypeQueryForm form) {
-        return mapper.selectListByQuery(listQuery(form));
+        List<LedgerAccountTypeEntity> records = mapper.selectListByQuery(listQuery(form));
+        populateUserNames(records);
+        return records;
     }
 
     @Override
@@ -118,7 +169,63 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
         if (page < 1 || size < 1) {
             throw new HpwtopException("页码和每页条数必须大于 0", 400);
         }
-        return PageResult.of(mapper.paginate(page, size, listQuery(form)));
+        var result = mapper.paginate(page, size, listQuery(form));
+        populateUserNames(result.getRecords());
+        return PageResult.of(result);
+    }
+
+    private void populateUserNames(List<LedgerAccountTypeEntity> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Set<Long> userIds = new HashSet<>();
+        for (LedgerAccountTypeEntity item : list) {
+            if (item.getUserId() != null && item.getUserId() > SYSTEM_USER_ID) {
+                userIds.add(item.getUserId());
+            }
+        }
+        Map<Long, String> userNameMap = resolveUserNames(userIds);
+        for (LedgerAccountTypeEntity item : list) {
+            Long uid = item.getUserId();
+            if (uid == null || uid == SYSTEM_USER_ID) {
+                item.setUserName("系统预设");
+            } else {
+                item.setUserName(userNameMap.get(uid));
+            }
+        }
+    }
+
+    private Map<Long, String> resolveUserNames(Set<Long> userIds) {
+        Map<Long, String> result = new HashMap<>();
+        if (userIds == null || userIds.isEmpty()) {
+            return result;
+        }
+        for (BaseSysUserEntity user : sysUserMapper.selectListByIds(userIds)) {
+            String displayName = firstNonBlank(user.getName(), user.getNickName(), user.getUsername());
+            if (displayName != null) {
+                result.put(user.getId(), displayName);
+            }
+        }
+        Set<Long> remaining = new HashSet<>(userIds);
+        remaining.removeAll(result.keySet());
+        if (!remaining.isEmpty()) {
+            for (UserInfoEntity appUser : userInfoMapper.selectListByIds(remaining)) {
+                String displayName = firstNonBlank(appUser.getNickName(), appUser.getPhone());
+                if (displayName != null) {
+                    result.put(appUser.getId(), displayName);
+                }
+            }
+        }
+        return result;
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (StringUtils.hasText(value)) {
+                return value.strip();
+            }
+        }
+        return null;
     }
 
     @Override
@@ -153,7 +260,7 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
 
     private void move(LedgerAccountTypeEntity current, LedgerAccountTypeEntity changes,
         long parentId, Long operatorId) {
-        LedgerAccountTypeEntity parent = findParent(parentId);
+        LedgerAccountTypeEntity parent = findParent(parentId, operatorId);
         String oldPath = current.getAncestors() + "," + current.getId();
         if (parent != null && (parent.getId().equals(current.getId())
             || (parent.getAncestors() + ",").startsWith(oldPath + ","))) {
@@ -169,16 +276,32 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
         mapper.updateDescendantPaths(oldPath, newPath, changes.getLevel() - current.getLevel(), operatorId);
     }
 
-    private LedgerAccountTypeEntity findParent(long parentId) {
+    private LedgerAccountTypeEntity findParent(long parentId, Long operatorId) {
         if (parentId == ROOT_ID) {
             return null;
         }
         LedgerAccountTypeEntity parent = mapper.selectOneByQuery(
-            activeNodes().eq(LedgerAccountTypeEntity::getId, parentId));
+            readableNodes(operatorId).eq(LedgerAccountTypeEntity::getId, parentId));
         if (parent == null) {
             throw new HpwtopException("父级账户类型不存在", 400);
         }
         return parent;
+    }
+
+    private LedgerAccountTypeEntity findTypeForWrite(Long id, Long operatorId, boolean admin) {
+        if (id == null || id <= ROOT_ID) {
+            throw new HpwtopException("账户类型 ID 无效", 400);
+        }
+        QueryWrapper query = activeNodes().eq(LedgerAccountTypeEntity::getId, id);
+        dataScopeHelper.applyUserScope(query, operatorId, LedgerAccountTypeEntity::getUserId, LedgerAccountTypeEntity::getId);
+        LedgerAccountTypeEntity entity = mapper.selectOneByQuery(query);
+        if (entity == null) {
+            throw new HpwtopException("账户类型不存在或无权修改", 404);
+        }
+        if ((!admin || !dataScopeHelper.isAllDataScope()) && Boolean.TRUE.equals(entity.getIsSystem())) {
+            throw new HpwtopException("无权修改系统预设账户类型", 403);
+        }
+        return entity;
     }
 
     private void setParent(LedgerAccountTypeEntity node, long parentId, LedgerAccountTypeEntity parent) {
@@ -191,8 +314,13 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
         node.setLevel(parent == null ? 1 : parent.getLevel() + 1);
     }
 
-    private void validateUniqueTypeCode(String typeCode, Long excludeId) {
-        QueryWrapper query = activeNodes().eq(LedgerAccountTypeEntity::getTypeCode, typeCode);
+    private void validateUniqueTypeCode(Long userId, Long ledgerId, String typeCode, Long excludeId) {
+        long ownerId = userId == null ? SYSTEM_USER_ID : userId;
+        long ownerLedgerId = ledgerId == null ? GLOBAL_LEDGER_ID : ledgerId;
+        QueryWrapper query = activeNodes()
+            .eq(LedgerAccountTypeEntity::getUserId, ownerId)
+            .eq(LedgerAccountTypeEntity::getLedgerId, ownerLedgerId)
+            .eq(LedgerAccountTypeEntity::getTypeCode, typeCode);
         if (excludeId != null) {
             query.ne(LedgerAccountTypeEntity::getId, excludeId);
         }
@@ -201,13 +329,50 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
         }
     }
 
+    private boolean isAdminUser() {
+        return HpwtopSecurityUtil.getCurrentUserType() == UserTypeEnum.ADMIN;
+    }
+
     private QueryWrapper activeNodes() {
         return QueryWrapper.create().eq(LedgerAccountTypeEntity::getIsDeleted, false);
     }
 
-    private QueryWrapper listQuery(LedgerAccountTypeQueryForm form) {
+    /**
+     * 非全权限用户（如新注册的游客用户）如果名下已复制了独立账户类型，则仅查数据权限范围内的个人/部门数据，
+     * 避免与 user_id = 0 的系统预设重复展示；若尚未复制则兼容回退包含系统预设。
+     */
+    private QueryWrapper readableNodes(Long operatorId) {
         QueryWrapper query = activeNodes();
+        if (dataScopeHelper.isAllDataScope()) {
+            return query;
+        }
+        QueryWrapper ownCheck = activeNodes();
+        dataScopeHelper.applyUserScope(ownCheck, operatorId, LedgerAccountTypeEntity::getUserId, LedgerAccountTypeEntity::getId);
+        if (mapper.selectCountByQuery(ownCheck) > 0) {
+            dataScopeHelper.applyUserScope(query, operatorId, LedgerAccountTypeEntity::getUserId, LedgerAccountTypeEntity::getId);
+        } else {
+            dataScopeHelper.applyUserScopeIncludingSystem(query, operatorId, LedgerAccountTypeEntity::getUserId, SYSTEM_USER_ID);
+        }
+        return query;
+    }
+
+    private QueryWrapper listQuery(LedgerAccountTypeQueryForm form) {
+        Long operatorId = HpwtopSecurityUtil.getCurrentUserId();
+        boolean admin = isAdminUser();
+        QueryWrapper query = readableNodes(operatorId);
         if (form != null) {
+            if (admin && form.getUserId() != null) {
+                if (form.getUserId() < SYSTEM_USER_ID) {
+                    throw new HpwtopException("用户 ID 无效", 400);
+                }
+                query.eq(LedgerAccountTypeEntity::getUserId, form.getUserId());
+            }
+            if (form.getLedgerId() != null) {
+                if (form.getLedgerId() < GLOBAL_LEDGER_ID) {
+                    throw new HpwtopException("账本 ID 无效", 400);
+                }
+                query.eq(LedgerAccountTypeEntity::getLedgerId, form.getLedgerId());
+            }
             validateParentId(form.getParentId());
             validateStatus(form.getStatus());
             validateAccountNature(form.getAccountNature());

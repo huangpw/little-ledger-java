@@ -2,14 +2,15 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerMessageUserMapper">
     <sql id="Base_Column_List">
-        id, message_id, user_id, is_read, read_at, is_deleted, created_at, updated_at
+        id, ledger_id, message_id, user_id, is_read, read_at, is_deleted, created_at, updated_at
     </sql>
 
     <select id="upsertReadStatus" resultType="java.lang.Long" useCache="false" flushCache="true">
-        INSERT INTO ledger_message_user (message_id, user_id, is_read, read_at, is_deleted)
-        VALUES (#{messageId}, #{userId}, #{isRead}, #{readAt}, FALSE)
+        INSERT INTO ledger_message_user (ledger_id, message_id, user_id, is_read, read_at, is_deleted)
+        VALUES (COALESCE(#{ledgerId}, 0), #{messageId}, #{userId}, #{isRead}, #{readAt}, FALSE)
         ON CONFLICT (message_id, user_id)
         DO UPDATE SET
+            ledger_id = COALESCE(EXCLUDED.ledger_id, ledger_message_user.ledger_id, 0),
             is_read = EXCLUDED.is_read,
             read_at = EXCLUDED.read_at,
             is_deleted = FALSE

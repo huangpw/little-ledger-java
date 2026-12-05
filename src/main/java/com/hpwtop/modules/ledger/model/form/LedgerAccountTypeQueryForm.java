@@ -5,6 +5,14 @@ import lombok.Data;
 
 @Data
 public class LedgerAccountTypeQueryForm {
+    /** 所属用户 ID（0 表示系统预设）。 */
+    @Schema(description = "所属用户 ID")
+    private Long userId;
+
+    /** 所属账本 ID（0 表示系统预设模板）。 */
+    @Schema(description = "所属账本 ID")
+    private Long ledgerId;
+
     /** 父级 ID。 */
     @Schema(description = "父级 ID")
     private Long parentId;

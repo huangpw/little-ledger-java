@@ -8,6 +8,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import cn.hutool.extra.spring.SpringUtil;
+import com.hpwtop.core.cache.HpwtopCache;
+import com.hpwtop.core.enums.UserTypeEnum;
+import com.hpwtop.core.security.DataScopeHelper;
+import com.hpwtop.core.util.HpwtopSecurityUtil;
 import com.hpwtop.modules.ledger.mapper.LedgerAccountTypeMapper;
 import com.hpwtop.modules.ledger.model.entity.LedgerAccountTypeEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerAccountTypeForm;
@@ -18,16 +23,28 @@ import javax.sql.DataSource;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import com.mybatisflex.core.query.QueryWrapper;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
+import org.springframework.context.support.GenericApplicationContext;
 
 class LedgerAccountTypeServiceImplTest {
+    private static GenericApplicationContext context;
+    private MockedStatic<HpwtopSecurityUtil> security;
+    private DataScopeHelper dataScopeHelper;
+
     @BeforeAll
     static void initializeMapperMetadata() {
+        context = new GenericApplicationContext();
+        context.registerBean(HpwtopCache.class, () -> mock(HpwtopCache.class));
+        context.refresh();
+        new SpringUtil().setApplicationContext(context);
         if (FlexGlobalConfig.getDefaultConfig().getConfiguration() == null) {
             FlexConfiguration configuration = new FlexConfiguration();
             configuration.setEnvironment(new Environment("account-type-test",
@@ -36,12 +53,25 @@ class LedgerAccountTypeServiceImplTest {
         }
     }
 
+    @BeforeEach
+    void setUp() {
+        security = org.mockito.Mockito.mockStatic(HpwtopSecurityUtil.class);
+        security.when(HpwtopSecurityUtil::getCurrentUserType).thenReturn(UserTypeEnum.ADMIN);
+        dataScopeHelper = mock(DataScopeHelper.class);
+        when(dataScopeHelper.isAllDataScope()).thenReturn(true);
+    }
+
+    @AfterEach
+    void tearDown() {
+        security.close();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     @NullSource
     void createsWithRequestedSystemPresetFlag(Boolean isSystem) {
         LedgerAccountTypeMapper mapper = mock(LedgerAccountTypeMapper.class);
-        LedgerAccountTypeServiceImpl service = new LedgerAccountTypeServiceImpl(mapper);
+        LedgerAccountTypeServiceImpl service = new LedgerAccountTypeServiceImpl(mapper, dataScopeHelper);
         LedgerAccountTypeForm form = new LedgerAccountTypeForm();
         form.setTypeCode("TEST_ACCOUNT");
         form.setTypeName("测试账户");
@@ -62,10 +92,11 @@ class LedgerAccountTypeServiceImplTest {
     @NullSource
     void updatesSystemPresetFlagWithoutOverridingAnOmittedValue(Boolean isSystem) {
         LedgerAccountTypeMapper mapper = mock(LedgerAccountTypeMapper.class);
-        LedgerAccountTypeServiceImpl service = new LedgerAccountTypeServiceImpl(mapper);
+        LedgerAccountTypeServiceImpl service = new LedgerAccountTypeServiceImpl(mapper, dataScopeHelper);
         LedgerAccountTypeEntity current = new LedgerAccountTypeEntity();
         current.setId(10L);
         current.setParentId(0L);
+        current.setUserId(0L);
         current.setIsSystem(true);
         when(mapper.selectOneByQuery(any())).thenReturn(current);
         LedgerAccountTypeForm form = new LedgerAccountTypeForm();
@@ -85,7 +116,7 @@ class LedgerAccountTypeServiceImplTest {
     void listsPinnedTypesBeforeSortOrderAndUserSelectedSort() {
         for (String order : new String[]{null, "sortOrder", "updatedAt"}) {
             LedgerAccountTypeMapper mapper = mock(LedgerAccountTypeMapper.class);
-            LedgerAccountTypeServiceImpl service = new LedgerAccountTypeServiceImpl(mapper);
+            LedgerAccountTypeServiceImpl service = new LedgerAccountTypeServiceImpl(mapper, dataScopeHelper);
             LedgerAccountTypeQueryForm form = new LedgerAccountTypeQueryForm();
             form.setOrder(order);
             form.setSort("asc");

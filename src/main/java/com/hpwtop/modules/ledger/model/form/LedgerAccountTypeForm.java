@@ -8,6 +8,12 @@ public class LedgerAccountTypeForm {
     /** 主键 ID，修改时必填。 */
     @Schema(description = "修改时必填")
     private Long id;
+    /** 所属用户 ID（0 表示系统预设，管理端全权限可指定）。 */
+    @Schema(description = "所属用户 ID（0 表示系统预设）")
+    private Long userId;
+    /** 所属账本 ID（0 表示系统预设模板，>0 对应 ledger_book.id）。 */
+    @Schema(description = "所属账本 ID（0 表示系统预设模板）")
+    private Long ledgerId;
     /** 父级 ID，0 表示顶级。 */
     @Schema(description = "父级 ID，0 表示顶级")
     private Long parentId;

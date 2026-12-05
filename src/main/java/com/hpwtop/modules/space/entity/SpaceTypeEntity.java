@@ -21,4 +21,7 @@ public class SpaceTypeEntity extends BaseEntity<SpaceTypeEntity> {
 
     @ColumnDefine(comment = "父分类ID")
     private Integer parentId;
+
+    @ColumnDefine(comment = "排序序号", defaultValue = "0")
+    private Integer orderNum;
 }

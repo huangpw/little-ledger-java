@@ -17,8 +17,8 @@ public class LedgerRecordForm {
     @Schema(description = "所属用户 ID（仅后台管理员新增时可指定，留空默认使用账户所属用户）")
     private Long userId;
 
-    /** 所属账本 ID，0 表示默认账本。 */
-    @Schema(description = "所属账本 ID，0 表示默认账本")
+    /** 所属账本 ID，未传时由服务端解析个人账本。 */
+    @Schema(description = "所属账本 ID，未传时由服务端解析个人账本")
     private Long ledgerId;
 
     /** 收支方向：1=支出，2=收入，新增时必填。 */

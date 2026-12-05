@@ -21,6 +21,8 @@ public class LedgerWishQueryForm {
     private Long ledgerId;
     /** 心愿所属分类编码。 */
     private String categoryCode;
+    /** 心愿标签编码（字典 wish_tag）。 */
+    private String wishTag;
     /** 优先级别（1=高优先级，2=日常心愿，3=长远梦想）。 */
     private Integer priority;
     /** 添加来源（manual/link_parse/ai_photo）。 */
@@ -31,6 +33,8 @@ public class LedgerWishQueryForm {
     private Integer status;
     /** 是否在首页看板置顶展示。 */
     private Boolean isPinnedHome;
+    /** 是否设为优先心愿。 */
+    private Boolean isPriority;
     /** 消费结余是否自动转入心愿金库。 */
     private Boolean autoTransferSurplus;
 }

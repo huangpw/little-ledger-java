@@ -48,6 +48,13 @@ public class MySecurityMetadataSource implements FilterInvocationSecurityMetadat
     }
 
     /**
+     * 所有已登录用户（含普通用户）均可访问的通用只读/基础接口（仍受 JWT 登录校验保护，仅放行菜单按钮级权限校验）
+     */
+    private static final java.util.Set<String> AUTHENTICATED_COMMON_URLS = java.util.Set.of(
+        "dict/info/data"
+    );
+
+    /**
      * 判定用户请求的url是否在权限表中 如果在权限表中，则返回给decide方法，用来判定用户是否有此权限 如果不在权限表中则放行
      *
      * @param o
@@ -66,7 +73,11 @@ public class MySecurityMetadataSource implements FilterInvocationSecurityMetadat
         }
         // Object中包含用户请求request
         String url = ((FilterInvocation) o).getRequestUrl();
-        return map.get(url.replace("/admin/", "").split("[?]")[0]);
+        String path = url.replace("/admin/", "").split("[?]")[0];
+        if (AUTHENTICATED_COMMON_URLS.contains(path)) {
+            return null;
+        }
+        return map.get(path);
     }
 
     @Override

@@ -67,7 +67,7 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
 
         mapper.lockForTreeWrite();
         long parentId = entity.getParentId() == null ? ROOT_ID : entity.getParentId();
-        LedgerCategoryEntity parent = findParent(parentId, operatorId, admin);
+        LedgerCategoryEntity parent = findParent(parentId, operatorId, admin, ownerUserId, ledgerId);
         if (entity.getDirection() == null) {
             if (parent != null) {
                 entity.setDirection(parent.getDirection());
@@ -123,17 +123,17 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
         }
 
         Long parentId = changes.getParentId();
+        long effectiveLedgerId = changes.getLedgerId() != null ? changes.getLedgerId() : current.getLedgerId();
         if (parentId != null && !parentId.equals(current.getParentId())) {
-            move(current, changes, parentId, effectiveDirection, operatorId, admin);
+            move(current, changes, parentId, effectiveDirection, operatorId, admin, current.getUserId(), effectiveLedgerId);
         } else if (current.getParentId() != null && current.getParentId() != ROOT_ID
             && changes.getDirection() != null && !changes.getDirection().equals(current.getDirection())) {
-            LedgerCategoryEntity parent = findParent(current.getParentId(), operatorId, admin);
+            LedgerCategoryEntity parent = findParent(current.getParentId(), operatorId, admin, current.getUserId(), effectiveLedgerId);
             if (parent != null && !parent.getDirection().equals(effectiveDirection)) {
                 throw new HpwtopException("子分类的收支方向必须与父级一致", 400);
             }
         }
 
-        long effectiveLedgerId = changes.getLedgerId() != null ? changes.getLedgerId() : current.getLedgerId();
         String effectiveCode = changes.getCategoryCode() != null ? changes.getCategoryCode() : current.getCategoryCode();
         if (StringUtils.hasText(effectiveCode)) {
             validateUniqueCategoryCode(current.getUserId(), effectiveLedgerId, effectiveCode, current.getId());
@@ -250,8 +250,9 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
     }
 
     private void move(LedgerCategoryEntity current, LedgerCategoryEntity changes,
-        long parentId, Integer effectiveDirection, Long operatorId, boolean admin) {
-        LedgerCategoryEntity parent = findParent(parentId, operatorId, admin);
+        long parentId, Integer effectiveDirection, Long operatorId, boolean admin,
+        Long ownerUserId, Long ownerLedgerId) {
+        LedgerCategoryEntity parent = findParent(parentId, operatorId, admin, ownerUserId, ownerLedgerId);
         if (parent != null && !parent.getDirection().equals(effectiveDirection)) {
             throw new HpwtopException("不能移动到不同收支方向的父级分类下", 400);
         }
@@ -271,7 +272,8 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
         mapper.updateDescendantPaths(oldPath, newPath, changes.getLevel() - current.getLevel(), operatorId);
     }
 
-    private LedgerCategoryEntity findParent(long parentId, Long operatorId, boolean admin) {
+    private LedgerCategoryEntity findParent(long parentId, Long operatorId, boolean admin,
+        Long ownerUserId, Long ownerLedgerId) {
         if (parentId == ROOT_ID) {
             return null;
         }
@@ -279,6 +281,12 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
             readableNodes(operatorId, admin).eq(LedgerCategoryEntity::getId, parentId));
         if (parent == null) {
             throw new HpwtopException("父级收支分类不存在", 400);
+        }
+        if (ownerLedgerId != null && parent.getLedgerId() != null && !ownerLedgerId.equals(parent.getLedgerId())) {
+            throw new HpwtopException("不能跨账本挂载父级分类", 400);
+        }
+        if (ownerUserId != null && parent.getUserId() != null && !ownerUserId.equals(parent.getUserId())) {
+            throw new HpwtopException("不能跨用户挂载父级分类", 400);
         }
         return parent;
     }
@@ -338,13 +346,23 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
 
     private QueryWrapper readableNodes(Long operatorId, boolean admin) {
         QueryWrapper query = activeNodes();
-        dataScopeHelper.applyUserScopeIncludingSystem(query, operatorId, LedgerCategoryEntity::getUserId, SYSTEM_USER_ID);
+        if (dataScopeHelper.isAllDataScope()) {
+            return query;
+        }
+        QueryWrapper ownCheck = activeNodes();
+        dataScopeHelper.applyUserScope(ownCheck, operatorId, LedgerCategoryEntity::getUserId, LedgerCategoryEntity::getId);
+        if (mapper.selectCountByQuery(ownCheck) > 0) {
+            dataScopeHelper.applyUserScope(query, operatorId, LedgerCategoryEntity::getUserId, LedgerCategoryEntity::getId);
+        } else {
+            dataScopeHelper.applyUserScopeIncludingSystem(query, operatorId, LedgerCategoryEntity::getUserId, SYSTEM_USER_ID);
+        }
         return query;
     }
 
     private QueryWrapper listQuery(Long operatorId, LedgerCategoryQueryForm form) {
         requireUser(operatorId);
         boolean admin = isAdminUser();
+        boolean allScope = admin && dataScopeHelper.isAllDataScope();
         QueryWrapper query = readableNodes(operatorId, admin);
         if (form != null) {
             if (admin && form.getUserId() != null) {
@@ -362,11 +380,12 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
                 throw new HpwtopException("树层级必须大于等于 1", 400);
             }
             if (form.getLedgerId() != null) {
-                if (form.getLedgerId() == GLOBAL_LEDGER_ID) {
-                    query.eq(LedgerCategoryEntity::getLedgerId, GLOBAL_LEDGER_ID);
-                } else {
-                    query.in(LedgerCategoryEntity::getLedgerId, List.of(GLOBAL_LEDGER_ID, form.getLedgerId()));
-                }
+                // 精确按账本 ID 查询，避免将系统预设树(ledger_id=0)与用户账本树重复混排
+                query.eq(LedgerCategoryEntity::getLedgerId, form.getLedgerId());
+            } else if (allScope && form.getUserId() == null) {
+                // 全权限管理员未显式指定账本或用户时，默认仅展示系统预设分类树，避免把所有用户账本副本混入同一棵树
+                query.eq(LedgerCategoryEntity::getUserId, SYSTEM_USER_ID)
+                    .eq(LedgerCategoryEntity::getLedgerId, GLOBAL_LEDGER_ID);
             }
             query.eq(LedgerCategoryEntity::getParentId, form.getParentId(), form.getParentId() != null)
                 .eq(LedgerCategoryEntity::getDirection, form.getDirection(), form.getDirection() != null)
@@ -388,6 +407,9 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
                         .or(LedgerCategoryEntity::getRemark).like(kw);
                 });
             }
+        } else if (allScope) {
+            query.eq(LedgerCategoryEntity::getUserId, SYSTEM_USER_ID)
+                .eq(LedgerCategoryEntity::getLedgerId, GLOBAL_LEDGER_ID);
         }
         applyOrder(query, form);
         return query;

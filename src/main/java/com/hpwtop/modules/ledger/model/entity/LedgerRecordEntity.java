@@ -16,12 +16,15 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护部分索引、约束和触发器。
 @Table(value = "ledger_record", comment = "记账管理-收支记账流水表")
 public class LedgerRecordEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键 ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;
     /** 所属用户 ID。 */
     private Long userId;
-    /** 所属账本 ID（0 表示默认账本）。 */
+    /** 所属账本 ID（未传时由服务端解析个人账本）。 */
     private Long ledgerId;
 
     /** 收支方向：1=支出，2=收入，新增时必填。 */

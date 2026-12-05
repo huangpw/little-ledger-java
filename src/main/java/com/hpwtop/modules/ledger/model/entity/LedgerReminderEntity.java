@@ -13,6 +13,9 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护部分索引、约束和触发器。
 @Table(value = "ledger_reminder", comment = "记账提醒配置表")
 public class LedgerReminderEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;

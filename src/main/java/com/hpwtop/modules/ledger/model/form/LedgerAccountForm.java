@@ -16,8 +16,8 @@ public class LedgerAccountForm {
     /** 所属用户 ID（仅后台管理员新增时可指定，留空默认当前用户）。 */
     @Schema(description = "所属用户 ID（仅后台管理员新增时可指定，留空默认当前用户）")
     private Long userId;
-    /** 所属账本 ID，0 表示全局共享账户。 */
-    @Schema(description = "所属账本 ID，0 表示全局共享账户")
+    /** 所属账本 ID，未传时由服务端解析个人账本。 */
+    @Schema(description = "所属账本 ID，未传时由服务端解析个人账本")
     private Long ledgerId;
     /** 可选的账户类型明细 ID，新增时必填。 */
     @Schema(description = "可选的账户类型明细 ID，新增时必填")

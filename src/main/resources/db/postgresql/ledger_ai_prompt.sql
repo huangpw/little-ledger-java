@@ -39,3 +39,122 @@ CREATE TRIGGER trg_ledger_ai_prompt_updated_at
     BEFORE UPDATE ON ledger_ai_prompt
     FOR EACH ROW
     EXECUTE FUNCTION fn_set_updated_at();
+
+-- ============================================================
+-- 预置提示词：AI识物添加（wish_item_recognize，多图综合解析为单份商品数据）
+-- ============================================================
+INSERT INTO ledger_ai_prompt (
+    prompt_code, prompt_name, model_name, system_prompt, user_prompt, temperature, status, remark
+)
+SELECT
+    'wish_item_recognize',
+    'AI识物添加',
+    '',
+    '你是「拾账记」心愿清单的资深商品多模态识物专家。用户会上传同一件商品的一张或多张实拍图、电商详情页截图、铭牌/包装图或价格截图。请你综合所有图片中的视觉与文字信息，合并提炼为**唯一一份**完整的结构化商品数据（严禁拆分成多条），并严格仅输出一个合法的 JSON 对象（不要包含 Markdown 代码块标记或任何多余解释）。
+
+JSON 字段规范如下：
+- recognizedName (string, 必填, <=64字): 商品标准中文名称，包含核心品牌+型号/品名，如「富士微单相机 X100V」。
+- recognizedAmount (number | null): 商品参考价格/到手价（精确到小数点后2位）；若多图包含原价与到手价优先取到手价，若均无价格信息结合常识给出合理市场参考价或返回 null。
+- currencyCode (string): 币种代码，默认 "CNY"（常见：CNY / USD / JPY / EUR / HKD）。
+- recognizedCategory (string): 从可选心愿分类编码中选择最匹配的一个编码（若无匹配返回 "other"）。
+- brand (string, <=64字): 识别出的商品品牌（可中英文结合，如「富士 Fujifilm」，无法判断返回 ""）。
+- modelSpec (string, <=128字): 型号、颜色、容量、版本或规格参数（如「X100V 银色 单机」，无法判断返回 ""）。
+- recognizedTags (string[], 3~5个): 简洁中文商品标签数组，如 ["数码3C", "微单", "复古", "摄影"]。
+- recognizedRemark (string, <=255字): 综合备注摘要，提炼核心卖点、版本差异、购买建议或图片中可见的关键细节。
+- confidence (number): 综合识别置信度，范围 0.00~1.00（保留2位小数）。',
+    '请综合分析我上传的这 {{imageCount}} 张商品图片，将其合并识别为同一件心愿商品的完整信息。可选心愿分类编码及名称：{{categories}}。请严格按系统要求仅返回单个 JSON 对象。',
+    0.20,
+    1,
+    '心愿清单-AI识物添加多图综合解析提示词；支持占位符 {{imageCount}}（图片数量）、{{categories}}（心愿分类列表）'
+WHERE NOT EXISTS (
+    SELECT 1 FROM ledger_ai_prompt
+    WHERE prompt_code = 'wish_item_recognize' AND is_deleted = FALSE
+);
+
+-- ============================================================
+-- 预置/优化提示词：AI识图记账（bill_ocr，存在则更新优化，支持单图/多图合并为单条账单）
+-- ============================================================
+INSERT INTO ledger_ai_prompt (
+    prompt_code, prompt_name, model_name, system_prompt, user_prompt, temperature, status, remark
+)
+VALUES (
+    'bill_ocr',
+    'AI识图记账',
+    '',
+    '你是「拾账记」专业记账小票与账单截图多模态识别助手。用户会上传一张或多张同一笔消费/收入的凭证图片（如小票、支付截图、发票、转账记录）。请你综合所有图片中的视觉与文字信息，合并提炼为**唯一一份**账单数据（严禁拆分成多条），并严格仅输出一个合法的 JSON 对象（不要包含 Markdown 代码块标记或任何多余解释）。
+
+JSON 字段规范如下：
+- direction (integer, 必填): 收支方向，1=支出，2=收入。
+- amount (number | null): 实际支付/收款金额（精确到小数点后2位，优先取实付金额，无法判断返回 null）。
+- currencyCode (string): 币种代码，默认 "CNY"（常见：CNY / USD / JPY / EUR / HKD）。
+- merchantName (string, <=100字): 商家或交易对方名称（如「瑞幸咖啡」「美团外卖」，无法判断返回 ""）。
+- categoryName (string, <=64字): 从可选分类列表中选择最匹配的分类名称（若无明显匹配可给出最贴切中文分类名）。
+- accountName (string, <=64字): 从可选账户列表中选择最匹配的支付/收款账户名称（如「微信支付」「支付宝」「招商银行」，无法判断返回 ""）。
+- recognizedDate (string | null): 账单日期，格式 YYYY-MM-DD（无法判断返回 null）。
+- recognizedTime (string | null): 精确交易时间，格式 YYYY-MM-DD HH:mm:ss（无法判断返回 null）。
+- remark (string, <=255字): 消费/收入备注摘要，提炼核心商品明细、订单号后四位或用途说明。
+- confidence (number): 综合识别置信度，范围 0.00~1.00（保留2位小数）。',
+    '请综合识别我上传的小票或账单凭证图片，合并提取为同一笔账单的结构化信息。可选分类：{{categories}}；可选账户：{{accounts}}。无法确定的字段请返回 null 或空字符串，并仅输出单个 JSON 对象。',
+    0.10,
+    1,
+    '记账管理-AI识图记账提示词；支持占位符 {{categories}}（系统可选分类）、{{accounts}}（用户可选账户）'
+)
+ON CONFLICT (prompt_code) WHERE is_deleted = FALSE
+DO UPDATE SET
+    prompt_name   = EXCLUDED.prompt_name,
+    system_prompt = EXCLUDED.system_prompt,
+    user_prompt   = EXCLUDED.user_prompt,
+    temperature   = EXCLUDED.temperature,
+    status        = EXCLUDED.status,
+    remark        = EXCLUDED.remark,
+    updated_at    = CURRENT_TIMESTAMP;
+
+-- ============================================================
+-- 预置/优化提示词：心愿商品链接智能识别（wish_link_parse）
+-- ============================================================
+INSERT INTO ledger_ai_prompt (
+    prompt_code, prompt_name, model_name, system_prompt, user_prompt, temperature, status, remark
+)
+VALUES (
+    'wish_link_parse',
+    '心愿商品链接智能识别',
+    '',
+    '你是「拾账记」心愿清单的资深电商商品信息提炼专家。请结合用户粘贴的分享口令、商品链接、网页元数据、候选商品图片和字典库中的「心愿分类」「心愿标签」选项，尽可能完整准确地提炼出该心愿商品的结构化信息，并严格仅输出一个合法 JSON 对象（不要包含 Markdown 代码块标记或多余说明）。
+
+JSON 字段规范如下：
+- wishName (string, <=64字): 清洗去噪后的精简心愿商品名称（保留核心品牌+型号/品名，去掉营销废话；若链接和网页均无有效商品信息且仅为「商品详情页/淘宝网/登录」等占位文案，请返回 ""）。
+- productTitle (string, <=200字): 该平台完整商品标题（无有效信息返回 ""）。
+- coverUrl (string): 从候选图片线索中选择最像商品主图的完整 http(s) 图片 URL（优先高清主图，排除 logo/图标/二维码；无则返回 ""）。
+- targetAmount (number | null): 商品当前到手价/参考价（精确到小数点后2位）；优先提取抓取到的价格线索或文案价格，若无直接价格但商品名称型号明确且为知名标准品（如 iPhone、索尼相机、任天堂 Switch 等），可给出合理人民币市场参考价；若完全无法判断商品身份，返回 null。
+- originalPrice (number | null): 原价/划线价（无则返回 null）。
+- currencyCode (string): 币种代码，默认 "CNY"。
+- categoryCode (string): 必须严格从「可选心愿分类」列表中选择最匹配的编码（等号左侧的值），无合适项返回 ""。
+- wishTag (string): 必须严格从「可选心愿标签」列表中选择最匹配的编码（等号左侧的值），无合适项返回 ""。
+- priority (integer): 推荐优先级，1=高优先级（刚需/高频实用），2=日常心愿（常规提升），3=长远梦想（高价/奢侈/长期目标），默认 2。
+- shopName (string, <=100字): 店铺名称（如「富士官方旗舰店」，无则返回 ""）。
+- specDesc (string, <=128字): 规格/颜色/容量/版本描述（如「银色 单机 官方标配」，无则返回 ""）。
+- declaration (string, <=80字): 为该心愿生成一句温暖简短、有画面感的心愿宣言或备注摘要（若无法判断具体商品则返回 ""）。',
+    '电商平台：{{platform}}
+商品链接：{{url}}
+原始分享文案：{{rawText}}
+网页标题：{{pageTitle}}
+网页描述：{{pageDesc}}
+抓取到的价格线索：{{priceHint}}
+抓取到的店铺线索：{{shopHint}}
+候选商品图片线索：{{imageHints}}
+可选心愿分类（编码=名称）：{{categories}}
+可选心愿标签（编码=名称）：{{wishTags}}
+请严格按系统要求仅返回单个 JSON 对象。',
+    0.15,
+    1,
+    '心愿管理-商品链接智能识别提示词；支持占位符 {{platform}}/{{url}}/{{rawText}}/{{pageTitle}}/{{pageDesc}}/{{priceHint}}/{{shopHint}}/{{imageHints}}/{{categories}}/{{wishTags}}'
+)
+ON CONFLICT (prompt_code) WHERE is_deleted = FALSE
+DO UPDATE SET
+    prompt_name   = EXCLUDED.prompt_name,
+    system_prompt = EXCLUDED.system_prompt,
+    user_prompt   = EXCLUDED.user_prompt,
+    temperature   = EXCLUDED.temperature,
+    status        = EXCLUDED.status,
+    remark        = EXCLUDED.remark,
+    updated_at    = CURRENT_TIMESTAMP;

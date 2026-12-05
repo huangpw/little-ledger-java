@@ -29,6 +29,8 @@ import org.springframework.util.StringUtils;
 @Service
 @RequiredArgsConstructor
 public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
+    private static final long DEFAULT_LEDGER_ID = 0L;
+
     private final LedgerMessageUserMapper mapper;
     private final LedgerMessageMapper messageMapper;
     private final DataScopeHelper dataScopeHelper;
@@ -40,7 +42,9 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
         if (form == null || form.getMessageId() == null || form.getMessageId() <= 0) {
             throw new HpwtopException("消息 ID 无效", 400);
         }
-        ensureMessageExists(form.getMessageId());
+        LedgerMessageEntity message = ensureMessageExists(form.getMessageId());
+        validateLedgerId(form.getLedgerId());
+        long ledgerId = resolveLedgerId(form.getLedgerId(), message);
 
         boolean admin = isAdminUser();
         long targetUserId = (admin && form.getUserId() != null && form.getUserId() > 0)
@@ -60,7 +64,7 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
             ? (form.getReadAt() != null ? form.getReadAt() : OffsetDateTime.now())
             : null;
 
-        return mapper.upsertReadStatus(form.getMessageId(), targetUserId, isRead, readAt);
+        return mapper.upsertReadStatus(ledgerId, form.getMessageId(), targetUserId, isRead, readAt);
     }
 
     @Override
@@ -78,9 +82,14 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
         if (nextMessageId == null || nextMessageId <= 0) {
             throw new HpwtopException("消息 ID 无效", 400);
         }
+        LedgerMessageEntity targetMessage = null;
         if (!nextMessageId.equals(current.getMessageId())) {
-            ensureMessageExists(nextMessageId);
+            targetMessage = ensureMessageExists(nextMessageId);
         }
+        validateLedgerId(form.getLedgerId());
+        Long nextLedgerId = form.getLedgerId() != null
+            ? form.getLedgerId()
+            : (targetMessage != null ? resolveLedgerId(null, targetMessage) : current.getLedgerId());
 
         Long nextUserId = (admin && form.getUserId() != null && form.getUserId() > 0)
             ? form.getUserId()
@@ -107,6 +116,7 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
             : null;
 
         LedgerMessageUserEntity changes = new LedgerMessageUserEntity();
+        changes.setLedgerId(nextLedgerId != null ? nextLedgerId : DEFAULT_LEDGER_ID);
         changes.setMessageId(nextMessageId);
         changes.setUserId(nextUserId);
         changes.setIsRead(nextIsRead);
@@ -176,7 +186,9 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
         if (form == null || form.getMessageId() == null || form.getMessageId() <= 0) {
             throw new HpwtopException("消息 ID 无效", 400);
         }
-        ensureMessageExists(form.getMessageId());
+        LedgerMessageEntity message = ensureMessageExists(form.getMessageId());
+        validateLedgerId(form.getLedgerId());
+        long ledgerId = resolveLedgerId(form.getLedgerId(), message);
 
         boolean admin = isAdminUser();
         long targetUserId = (admin && form.getUserId() != null && form.getUserId() > 0)
@@ -187,16 +199,33 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
         OffsetDateTime readAt = isRead
             ? (form.getReadAt() != null ? form.getReadAt() : OffsetDateTime.now())
             : null;
-        return mapper.upsertReadStatus(form.getMessageId(), targetUserId, isRead, readAt);
+        return mapper.upsertReadStatus(ledgerId, form.getMessageId(), targetUserId, isRead, readAt);
     }
 
-    private void ensureMessageExists(Long messageId) {
-        long count = messageMapper.selectCountByQuery(QueryWrapper.create()
+    private LedgerMessageEntity ensureMessageExists(Long messageId) {
+        LedgerMessageEntity message = messageMapper.selectOneByQuery(QueryWrapper.create()
             .eq(LedgerMessageEntity::getId, messageId)
             .eq(LedgerMessageEntity::getIsDeleted, false));
-        if (count == 0) {
+        if (message == null) {
             throw new HpwtopException("关联消息不存在", 404);
         }
+        return message;
+    }
+
+    private void validateLedgerId(Long ledgerId) {
+        if (ledgerId != null && ledgerId < DEFAULT_LEDGER_ID) {
+            throw new HpwtopException("所属账本 ID 不能为负数", 400);
+        }
+    }
+
+    private long resolveLedgerId(Long requestedLedgerId, LedgerMessageEntity message) {
+        if (requestedLedgerId != null) {
+            return requestedLedgerId;
+        }
+        if (message != null && message.getLedgerId() != null && message.getLedgerId() >= DEFAULT_LEDGER_ID) {
+            return message.getLedgerId();
+        }
+        return DEFAULT_LEDGER_ID;
     }
 
     private void populateMessageDetails(List<LedgerMessageUserEntity> records) {
@@ -263,13 +292,15 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
         QueryWrapper query = scopedRecords(operatorId);
 
         if (form != null) {
+            validateLedgerId(form.getLedgerId());
             if (admin && form.getUserId() != null) {
                 if (form.getUserId() <= 0) {
                     throw new HpwtopException("用户 ID 无效", 400);
                 }
                 query.eq(LedgerMessageUserEntity::getUserId, form.getUserId());
             }
-            query.eq(LedgerMessageUserEntity::getMessageId, form.getMessageId(), form.getMessageId() != null)
+            query.eq(LedgerMessageUserEntity::getLedgerId, form.getLedgerId(), form.getLedgerId() != null)
+                .eq(LedgerMessageUserEntity::getMessageId, form.getMessageId(), form.getMessageId() != null)
                 .eq(LedgerMessageUserEntity::getIsRead, form.getIsRead(), form.getIsRead() != null);
 
             if (StringUtils.hasText(form.getKeyWord())) {
@@ -322,6 +353,7 @@ public class LedgerMessageUserServiceImpl implements LedgerMessageUserService {
         if (form != null && StringUtils.hasText(form.getOrder())) {
             boolean asc = !"desc".equalsIgnoreCase(form.getSort());
             switch (form.getOrder()) {
+                case "ledgerId" -> query.orderBy(LedgerMessageUserEntity::getLedgerId, asc);
                 case "messageId" -> query.orderBy(LedgerMessageUserEntity::getMessageId, asc);
                 case "userId" -> query.orderBy(LedgerMessageUserEntity::getUserId, asc);
                 case "isRead" -> query.orderBy(LedgerMessageUserEntity::getIsRead, asc);

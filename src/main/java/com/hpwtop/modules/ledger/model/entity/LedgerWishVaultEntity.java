@@ -14,6 +14,9 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护外键、部分索引、约束和触发器。
 @Table(value = "ledger_wish_vault", comment = "心愿清单-心愿金库资金记录表")
 public class LedgerWishVaultEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;

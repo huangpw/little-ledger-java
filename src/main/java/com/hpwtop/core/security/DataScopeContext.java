@@ -108,4 +108,12 @@ public class DataScopeContext implements Serializable {
         }
         return Collections.unmodifiableSet(merged);
     }
+
+    /**
+     * 是否为跨用户管理视角（1=全部数据、2=部门及子部门、3=本部门、5=自定义部门）；
+     * 返回 false 表示仅 4=本人数据。
+     */
+    public boolean isMultiUserScope() {
+        return all || (departmentIds != null && !departmentIds.isEmpty());
+    }
 }

@@ -20,6 +20,7 @@ import com.qcloud.cos.model.PutObjectRequest;
 import com.qcloud.cos.region.Region;
 import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Date;
@@ -114,6 +115,48 @@ public class CosFileUploadStrategy implements FileUploadStrategy {
             log.error("腾讯云 COS 文件上传失败", e);
             throw new HpwtopException("腾讯云 COS 文件上传失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 服务端直接上传字节数组至腾讯云 COS（用于远程商品封面图转存），返回可访问 URL。
+     */
+    public String uploadBytes(byte[] content, String originalFilename, String contentType, String spaceType) {
+        HpwtopPreconditions.check(content == null || content.length == 0, "上传文件内容不能为空");
+        validateConfig();
+
+        COSClient client = getCosClient();
+        String baseUrl = resolveBaseUrl();
+        String dateFolder = DateUtil.format(new Date(), DatePattern.PURE_DATE_PATTERN);
+        String prefix = normalizePrefix(pathPrefix);
+        String safeName = StrUtil.blankToDefault(originalFilename, "cover.jpg");
+        String ext = getExtensionName(safeName);
+        if (StrUtil.isBlank(ext)) {
+            ext = ".jpg";
+        }
+        String fileId = StrUtil.uuid().replace("-", "");
+        String fileName = fileId + ext;
+        String objectKey = StrUtil.isNotBlank(prefix)
+            ? prefix + "/" + dateFolder + "/" + fileName
+            : dateFolder + "/" + fileName;
+
+        String resolvedContentType = StrUtil.blankToDefault(contentType, MediaType.IMAGE_JPEG_VALUE);
+        ObjectMetadata metadata = new ObjectMetadata();
+        metadata.setContentLength(content.length);
+        metadata.setContentType(resolvedContentType);
+
+        try (InputStream inputStream = new ByteArrayInputStream(content)) {
+            client.putObject(new PutObjectRequest(bucket.trim(), objectKey, inputStream, metadata));
+        } catch (Exception e) {
+            log.warn("腾讯云 COS 字节流上传失败: {}", safeName, e);
+            throw new HpwtopException("腾讯云 COS 上传失败: " + e.getMessage(), e);
+        }
+
+        String fileUrl = baseUrl + "/" + objectKey;
+        Integer classifyId = StrUtil.isNotBlank(spaceType)
+            ? spaceInfoService.ensureSpaceTypeByName(spaceType)
+            : null;
+        saveSpaceRecordSafely(fileUrl, objectKey, safeName, resolvedContentType, content.length, fileId, classifyId);
+        return fileUrl;
     }
 
     @Override

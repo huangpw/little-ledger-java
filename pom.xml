@@ -31,128 +31,154 @@
 
     <dependencies>
         <!-- springframework start -->
+        <!-- Thymeleaf 服务端模板引擎 / Thymeleaf server-side HTML template engine -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
+        <!-- Spring Boot Web 核心启动器（含 Spring MVC 与内嵌 Tomcat） / Spring Boot Web starter (Spring MVC and embedded Tomcat) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- Spring 缓存抽象启动器 / Spring Cache abstraction starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
         </dependency>
+        <!-- Spring Boot 单元测试与集成测试启动器 / Spring Boot unit and integration testing starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Spring Security 认证与权限安全框架 / Spring Security authentication and authorization framework -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Quartz 定时任务调度启动器 / Quartz job scheduling starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-quartz</artifactId>
         </dependency>
-
-        <!-- Spring Boot Starter Data Redis -->
+        <!-- Spring Boot 邮件发送启动器（基于 Jakarta Mail / SMTP） / Spring Boot email sending starter (Jakarta Mail / SMTP) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <!-- Spring Data Redis 缓存与数据访问启动器 / Spring Data Redis caching and data access starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
-
-        <!-- Spring Boot Configuration Processor -->
+        <!-- Spring Boot 配置元数据处理器（支持 @ConfigurationProperties 自动提示） / Spring Boot configuration metadata processor for IDE autocomplete -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
         </dependency>
+        <!-- Spring AOP 面向切面编程启动器 / Spring AOP (Aspect-Oriented Programming) starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
         <!-- springframework end -->
+
+        <!-- Caffeine 高性能本地内存缓存库 / Caffeine high-performance in-memory local cache -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
         </dependency>
+        <!-- MySQL JDBC 数据库驱动 / MySQL JDBC database driver -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- PostgreSQL JDBC 数据库驱动 / PostgreSQL JDBC database driver -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
         </dependency>
+        <!-- HikariCP 高性能 JDBC 数据库连接池 / HikariCP high-performance JDBC connection pool -->
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
         </dependency>
+        <!-- Lombok 编译期代码生成工具（简化 Getter/Setter/构造器等样板代码） / Lombok compile-time boilerplate code generator -->
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Hutool Java 全功能工具类库（HTTP、加密、日期、验证码等） / Hutool all-in-one Java utility library -->
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
             <version>${hutool.version}</version>
         </dependency>
+        <!-- OGNL 对象图导航表达式语言（用于动态表达式求值） / OGNL (Object-Graph Navigation Language) expression evaluator -->
         <dependency>
             <groupId>ognl</groupId>
             <artifactId>ognl</artifactId>
             <version>${ognl.version}</version>
         </dependency>
+        <!-- Fastjson2 阿里巴巴高性能 JSON 序列化与反序列化库 / Alibaba Fastjson2 high-performance JSON serializer and parser -->
         <dependency>
             <groupId>com.alibaba.fastjson2</groupId>
             <artifactId>fastjson2</artifactId>
             <version>${fastjson2.version}</version>
         </dependency>
-        <!-- mybatis-flex-ext -->
+        <!-- MyBatis-Flex 扩展启动器（含 ORM 与 AutoTable 自动建表增强） / MyBatis-Flex extension starter for Spring Boot 3 (ORM and AutoTable) -->
         <dependency>
             <groupId>com.tangzc</groupId>
             <artifactId>mybatis-flex-ext-spring-boot3-starter</artifactId>
             <version>${mybatis-flex.ext.version}</version>
         </dependency>
+        <!-- SpringDoc OpenAPI 3 与 Swagger UI 接口文档生成器 / SpringDoc OpenAPI 3 and Swagger UI API documentation generator -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc-openapi.version}</version>
         </dependency>
-        <!-- 微信相关 start-->
+        <!-- 微信相关 start -->
+        <!-- WxJava 微信小程序开发 SDK / WxJava WeChat Mini Program SDK -->
         <dependency>
             <groupId>com.github.binarywang</groupId>
             <artifactId>weixin-java-miniapp</artifactId>
             <version>${weixin-java.version}</version>
         </dependency>
+        <!-- WxJava 微信公众号开发 SDK / WxJava WeChat Official Account (MP) SDK -->
         <dependency>
             <groupId>com.github.binarywang</groupId>
             <artifactId>weixin-java-mp</artifactId>
             <version>${weixin-java.version}</version>
         </dependency>
+        <!-- WxJava 微信支付开发 SDK / WxJava WeChat Pay SDK -->
         <dependency>
             <groupId>com.github.binarywang</groupId>
             <artifactId>weixin-java-pay</artifactId>
             <version>${weixin-java.version}</version>
         </dependency>
-        <!-- 微信相关 end-->
+        <!-- 微信相关 end -->
+        <!-- Jakarta Servlet API 规范接口（由容器提供） / Jakarta Servlet API specification (provided by servlet container) -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- Jackson JSON 数据绑定与对象映射核心库 / Jackson JSON data-binding and object mapping library -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- Perf4J 方法执行耗时与性能监控统计工具 / Perf4J execution timing and performance monitoring library -->
         <dependency>
             <groupId>org.perf4j</groupId>
             <artifactId>perf4j</artifactId>
             <version>${perf4j.version}</version>
         </dependency>
-        <!-- 腾讯云对象存储 COS SDK -->
+        <!-- 腾讯云对象存储 COS Java SDK（文件与图片云端上传） / Tencent Cloud Object Storage (COS) Java SDK -->
         <dependency>
             <groupId>com.qcloud</groupId>
             <artifactId>cos_api</artifactId>

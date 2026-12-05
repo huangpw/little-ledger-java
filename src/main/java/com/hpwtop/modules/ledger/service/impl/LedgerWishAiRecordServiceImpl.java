@@ -1,22 +1,33 @@
 package com.hpwtop.modules.ledger.service.impl;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
+import com.hpwtop.core.ai.AiChatRequest;
+import com.hpwtop.core.ai.AiChatResponse;
+import com.hpwtop.core.ai.AiModelService;
 import com.hpwtop.core.enums.UserTypeEnum;
 import com.hpwtop.core.exception.HpwtopException;
 import com.hpwtop.core.request.PageResult;
 import com.hpwtop.core.security.DataScopeHelper;
 import com.hpwtop.core.util.HpwtopSecurityUtil;
+import com.hpwtop.modules.ledger.mapper.LedgerAiPromptMapper;
 import com.hpwtop.modules.ledger.mapper.LedgerWishAiRecordMapper;
 import com.hpwtop.modules.ledger.mapper.LedgerWishMapper;
+import com.hpwtop.modules.ledger.model.entity.LedgerAiPromptEntity;
 import com.hpwtop.modules.ledger.model.entity.LedgerWishAiRecordEntity;
 import com.hpwtop.modules.ledger.model.entity.LedgerWishEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordQueryForm;
+import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordRecognizeForm;
 import com.hpwtop.modules.ledger.model.vo.LedgerWishAiRecordSummary;
 import com.hpwtop.modules.ledger.service.LedgerWishAiRecordService;
+import com.hpwtop.modules.space.service.SpaceInfoService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.util.UpdateEntity;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,12 +46,18 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService {
     private static final long DEFAULT_LEDGER_ID = 0L;
+    private static final String DEFAULT_PROMPT_CODE = "wish_item_recognize";
+    private static final String AI_SPACE_TYPE = "AI";
+    private static final String DEFAULT_WISH_CATEGORIES = "digital_3c(数码3C)、life_quality(品质生活)、home_improve(居家改善)、travel(旅行度假)、fashion(美妆服饰)、sports(运动户外)、learning(学习成长)、other(其他)";
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999.99");
     private static final Set<Integer> RECOGNIZE_STATUSES = Set.of(0, 1, 2);
     private static final Set<Integer> WISH_STATUSES = Set.of(1, 2, 3, 4, 5, 6);
 
     private final LedgerWishAiRecordMapper mapper;
     private final LedgerWishMapper wishMapper;
+    private final LedgerAiPromptMapper aiPromptMapper;
+    private final AiModelService aiModelService;
+    private final SpaceInfoService spaceInfoService;
     private final DataScopeHelper dataScopeHelper;
 
     @Override
@@ -506,6 +523,236 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
         if (wishStatus != null && !WISH_STATUSES.contains(wishStatus)) {
             throw new HpwtopException("心愿状态必须为 1~6", 400);
         }
+    }
+
+    @Override
+    @Transactional
+    public LedgerWishAiRecordEntity recognize(Long operatorId, LedgerWishAiRecordRecognizeForm form) {
+        requireUser(operatorId);
+        if (form == null || form.getImageUrls() == null || form.getImageUrls().isEmpty()) {
+            throw new HpwtopException("请先上传至少一张物品图片", 400);
+        }
+        List<String> cleanUrls = form.getImageUrls().stream()
+            .filter(StringUtils::hasText)
+            .map(String::strip)
+            .distinct()
+            .limit(9)
+            .toList();
+        if (cleanUrls.isEmpty()) {
+            throw new HpwtopException("请先上传至少一张有效图片", 400);
+        }
+        for (String url : cleanUrls) {
+            validateLength(url, 500, "图片 URL");
+        }
+
+        long ledgerId = form.getLedgerId() != null && form.getLedgerId() >= 0 ? form.getLedgerId() : DEFAULT_LEDGER_ID;
+        String promptCode = StringUtils.hasText(form.getPromptCode())
+            ? form.getPromptCode().strip()
+            : DEFAULT_PROMPT_CODE;
+
+        try {
+            Integer aiClassifyId = spaceInfoService.ensureSpaceTypeByName(AI_SPACE_TYPE);
+            for (String url : cleanUrls) {
+                spaceInfoService.recordUploadedFile(url, url, null, "image/jpeg", 0L, null, aiClassifyId);
+            }
+        } catch (Exception ignored) {
+        }
+
+        LedgerAiPromptEntity prompt = aiPromptMapper.selectOneByQuery(QueryWrapper.create()
+            .eq(LedgerAiPromptEntity::getPromptCode, promptCode)
+            .eq(LedgerAiPromptEntity::getIsDeleted, false)
+            .eq(LedgerAiPromptEntity::getStatus, 1));
+
+        String systemPrompt = prompt != null && StringUtils.hasText(prompt.getSystemPrompt())
+            ? prompt.getSystemPrompt()
+            : "你是「拾账记」心愿清单的资深商品多模态识物专家。用户会上传同一件商品的一张或多张图片，请你综合所有图片中的信息，合并提炼为唯一一份结构化商品数据，仅返回合法 JSON 对象：recognizedName(商品名称<=64字)、recognizedAmount(参考金额数字或null)、currencyCode(币种如CNY)、recognizedCategory(心愿分类编码)、brand(品牌<=64字)、modelSpec(型号规格<=128字)、recognizedTags(3~5个中文标签数组)、recognizedRemark(综合备注摘要<=255字)、confidence(0~1小数)。";
+        String userPromptTemplate = prompt != null && StringUtils.hasText(prompt.getUserPrompt())
+            ? prompt.getUserPrompt()
+            : "请综合分析我上传的这 {{imageCount}} 张商品图片，将其合并识别为同一件心愿商品的完整信息。可选心愿分类编码及名称：{{categories}}。请严格按系统要求仅返回单个 JSON 对象。";
+        BigDecimal temperature = prompt != null && prompt.getTemperature() != null
+            ? prompt.getTemperature()
+            : new BigDecimal("0.20");
+        String configuredModel = StringUtils.hasText(form.getModelName())
+            ? form.getModelName().strip()
+            : (prompt != null && StringUtils.hasText(prompt.getModelName()) ? prompt.getModelName().strip() : null);
+
+        String userPrompt = userPromptTemplate
+            .replace("{{imageCount}}", String.valueOf(cleanUrls.size()))
+            .replace("{{categories}}", DEFAULT_WISH_CATEGORIES);
+
+        LedgerWishAiRecordEntity result = new LedgerWishAiRecordEntity();
+        result.setUserId(operatorId);
+        result.setLedgerId(ledgerId);
+        result.setImageUrls(cleanUrls);
+        result.setImageCount(cleanUrls.size());
+        result.setCurrencyCode("CNY");
+        result.setRecognizedName("");
+        result.setRecognizedCategory("");
+        result.setRecognizedTags(new ArrayList<>());
+        result.setBrand("");
+        result.setModelSpec("");
+        result.setRecognizedRemark("");
+        result.setModelName(configuredModel != null ? truncate(configuredModel, 64) : "");
+        result.setRawResponse(new LinkedHashMap<>());
+        result.setErrorMsg("");
+        result.setIsAdopted(false);
+
+        long startMs = System.currentTimeMillis();
+        try {
+            AiChatResponse response = aiModelService.chat(AiChatRequest.builder()
+                .model(configuredModel)
+                .systemPrompt(systemPrompt)
+                .userPrompt(userPrompt)
+                .imageUrls(cleanUrls)
+                .temperature(temperature)
+                .jsonObjectMode(true)
+                .build());
+
+            result.setModelName(StringUtils.hasText(response.getModel()) ? truncate(response.getModel(), 64) : "");
+            result.setCostMs(response.getCostMs() != null ? response.getCostMs() : (int) (System.currentTimeMillis() - startMs));
+            result.setTotalTokens(response.getTotalTokens());
+            if (response.getRawResponse() != null) {
+                result.setRawResponse(new LinkedHashMap<>(response.getRawResponse()));
+            }
+
+            JSONObject parsed = parseAiJsonContent(response.getContent());
+            if (parsed != null) {
+                String name = parsed.getString("recognizedName");
+                if (StringUtils.hasText(name)) {
+                    result.setRecognizedName(truncate(name.strip(), 64));
+                }
+                BigDecimal amount = parsePositiveAmount(parsed.get("recognizedAmount"));
+                if (amount != null) {
+                    result.setRecognizedAmount(amount);
+                }
+                String currency = parsed.getString("currencyCode");
+                if (StringUtils.hasText(currency)) {
+                    result.setCurrencyCode(truncate(currency.strip().toUpperCase(Locale.ROOT), 8));
+                }
+                String category = parsed.getString("recognizedCategory");
+                if (StringUtils.hasText(category)) {
+                    result.setRecognizedCategory(truncate(category.strip(), 32));
+                }
+                String brand = parsed.getString("brand");
+                if (StringUtils.hasText(brand)) {
+                    result.setBrand(truncate(brand.strip(), 64));
+                }
+                String modelSpec = parsed.getString("modelSpec");
+                if (StringUtils.hasText(modelSpec)) {
+                    result.setModelSpec(truncate(modelSpec.strip(), 128));
+                }
+                JSONArray tagsArr = parsed.getJSONArray("recognizedTags");
+                if (tagsArr != null) {
+                    List<String> tags = new ArrayList<>();
+                    for (Object item : tagsArr) {
+                        if (item != null && StringUtils.hasText(item.toString())) {
+                            String tag = truncate(item.toString().strip(), 32);
+                            if (!tags.contains(tag)) {
+                                tags.add(tag);
+                            }
+                        }
+                    }
+                    result.setRecognizedTags(tags);
+                }
+                String remark = parsed.getString("recognizedRemark");
+                if (StringUtils.hasText(remark)) {
+                    result.setRecognizedRemark(truncate(remark.strip(), 255));
+                }
+                BigDecimal confidence = parseConfidence(parsed.get("confidence"));
+                if (confidence != null) {
+                    result.setConfidence(confidence);
+                }
+                LinkedHashMap<String, Object> raw = new LinkedHashMap<>(result.getRawResponse());
+                raw.put("parsed", parsed);
+                result.setRawResponse(raw);
+            }
+            result.setRecognizeStatus(1);
+        } catch (Exception ex) {
+            result.setRecognizeStatus(2);
+            result.setCostMs((int) (System.currentTimeMillis() - startMs));
+            result.setErrorMsg(truncate(StringUtils.hasText(ex.getMessage()) ? ex.getMessage() : "AI 识物解析失败", 255));
+        }
+
+        result.setIsDeleted(false);
+        if (form.getId() != null && form.getId() > 0) {
+            LedgerWishAiRecordEntity existing = findRecordForAccess(form.getId(), operatorId, isAdminUser());
+            result.setId(existing.getId());
+            result.setUserId(existing.getUserId());
+            LedgerWishAiRecordEntity patch = UpdateEntity.ofNotNull(result);
+            mapper.updateByQuery(patch, true, activeRecords().eq(LedgerWishAiRecordEntity::getId, existing.getId()));
+        } else {
+            result.setId(null);
+            mapper.insertSelective(result);
+        }
+        return result;
+    }
+
+    private JSONObject parseAiJsonContent(String content) {
+        if (!StringUtils.hasText(content)) {
+            return null;
+        }
+        String text = content.strip();
+        if (text.startsWith("```")) {
+            int firstNewline = text.indexOf('\n');
+            if (firstNewline > 0) {
+                text = text.substring(firstNewline + 1);
+            }
+            int lastFence = text.lastIndexOf("```");
+            if (lastFence > 0) {
+                text = text.substring(0, lastFence);
+            }
+            text = text.strip();
+        }
+        int start = text.indexOf('{');
+        int end = text.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            text = text.substring(start, end + 1);
+        }
+        try {
+            return JSON.parseObject(text);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private BigDecimal parsePositiveAmount(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            BigDecimal val = new BigDecimal(raw.toString().strip()).setScale(2, RoundingMode.HALF_UP);
+            if (val.signum() < 0 || val.compareTo(MAX_AMOUNT) > 0) {
+                return null;
+            }
+            return val;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private BigDecimal parseConfidence(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            BigDecimal val = new BigDecimal(raw.toString().strip()).setScale(2, RoundingMode.HALF_UP);
+            if (val.compareTo(BigDecimal.ZERO) < 0) {
+                return BigDecimal.ZERO;
+            }
+            if (val.compareTo(BigDecimal.ONE) > 0) {
+                return BigDecimal.ONE;
+            }
+            return val;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > maxLength ? value.substring(0, maxLength) : value;
     }
 
     private void validateLength(String value, int maxLength, String label) {

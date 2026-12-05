@@ -11,6 +11,7 @@ import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.hpwtop.core.enums.QueryModeEnum;
+import com.hpwtop.core.exception.HpwtopException;
 import com.hpwtop.core.exception.HpwtopPreconditions;
 import com.hpwtop.core.request.CrudOption;
 import com.hpwtop.core.request.PageResult;
@@ -147,8 +148,15 @@ public abstract class BaseController<S extends BaseService<T>, T extends BaseEnt
     @Operation(summary = "修改", description = "根据ID修改")
     @PostMapping("/update")
     protected R update(@RequestBody T t, @RequestAttribute() JSONObject requestParams) {
+        if (t == null || t.getId() == null || t.getId() <= 0) {
+            throw new HpwtopException("更新时必须提供有效的记录 ID", 400);
+        }
         Long id = t.getId();
-        JSONObject info = JSONUtil.parseObj(JSONUtil.toJsonStr(service.getById(id)));
+        T existing = service.getById(id);
+        if (existing == null) {
+            throw new HpwtopException("待更新的记录不存在", 404);
+        }
+        JSONObject info = JSONUtil.parseObj(JSONUtil.toJsonStr(existing));
         requestParams.forEach(info::set);
         info.set("updateTime", new Date());
         service.update(requestParams, JSONUtil.toBean(info, currentEntityClass()));

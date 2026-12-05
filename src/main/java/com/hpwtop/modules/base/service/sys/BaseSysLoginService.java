@@ -2,6 +2,7 @@ package com.hpwtop.modules.base.service.sys;
 
 import com.hpwtop.core.enums.UserTypeEnum;
 import com.hpwtop.modules.base.dto.sys.BaseSysLoginDto;
+import com.hpwtop.modules.base.dto.sys.BaseSysRegisterDto;
 
 /**
  * 系统登录
@@ -45,4 +46,20 @@ public interface BaseSysLoginService {
      * @return 新的token
      */
     Object refreshToken(String refreshToken);
+
+    /**
+     * 发送新用户注册短信验证码
+     *
+     * @param phone 11位手机号
+     * @return 验证码发送结果
+     */
+    Object sendRegisterSmsCode(String phone);
+
+    /**
+     * 新用户自主注册（默认分配游客部门 ID=13、游客角色 ID=2，并初始化预设账户类型与收支分类）
+     *
+     * @param registerDto 注册信息
+     * @return 登录令牌及用户基础信息
+     */
+    Object register(BaseSysRegisterDto registerDto);
 }

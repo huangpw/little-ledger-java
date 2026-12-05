@@ -1,42 +1,185 @@
+# 本地开发环境完整配置；不依赖 application.yml 中的业务配置。
+# application-secrets.yml 与环境变量的覆盖方式保持不变。
+
+server:
+  port: 8001
+  servlet:
+    context-path: /
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/plain
+
 spring:
+  config:
+    import: optional:file:./application-secrets.yml
+  application:
+    name: hpwtop-admin-java
+  thymeleaf:
+    cache: false
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+  jackson:
+    time-zone: GMT+8
+    date-format: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 100MB
+      max-request-size: 100MB
+  web:
+    resources:
+      add-mappings: true
+      static-locations: classpath:/static/,file:./assets/public/
+  cache:
+    type: redis
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 8
+      password: 123456
+  quartz:
+    job-store-type: jdbc
+    jdbc:
+      initialize-schema: never
+    autoStartup: true
+    properties:
+      org:
+        quartz:
+          scheduler:
+            instanceName: HpwtopScheduler
+            instanceId: AUTO
+          jobStore:
+            class: org.springframework.scheduling.quartz.LocalDataSourceJobStore
+            driverDelegateClass: org.quartz.impl.jdbcjobstore.StdJDBCDelegate
+            tablePrefix: QRTZ_
+            isClustered: true
+            clusterCheckinInterval: 10000
+            useProperties: false
+          threadPool:
+            class: org.quartz.simpl.SimpleThreadPool
+            threadCount: 5
+            threadPriority: 9
+            threadsInheritContextClassLoaderOfInitializingThread: true
+  mail:
+    host: ${MAIL_SMTP_HOST:smtp.qq.com}
+    port: ${MAIL_SMTP_PORT:465}
+    username: ${MAIL_SMTP_USERNAME:2751035506@qq.com}
+    password: ${MAIL_SMTP_PASSWORD:}
+    protocol: smtp
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: true
+      mail.smtp.ssl.protocols: TLSv1.2
+      mail.smtp.timeout: 10000
+      mail.smtp.connectiontimeout: 10000
   datasource:
     url: jdbc:postgresql://127.0.0.1:5432/little_ledger_dev
     username: postgres
     password: postgres
     driver-class-name: org.postgresql.Driver
 
-#    url: jdbc:mysql://127.0.0.1:3306/cool?useUnicode=true&characterEncoding=UTF-8&serverTimezone=GMT%2b8
-#    username: root
-#    password: 123456
-#    driver-class-name: com.mysql.cj.jdbc.Driver
-# AutoTable配置，根据实体类自动生成表
-auto-table:
-  # 启用自动维护表功能
-  enable: true
-  # 自动删除名称不匹配的索引
-  autoDropIndex: true
-  # 建表的时候，父类的字段排序是在子类后面还是前面
-  superInsertPosition: before
-  # 模型包路径
-  model-package: com.hpwtop.**.entity
+ignored:
+  adminAuthUrls:
+    - /
+    - /upload/**
+    - /actuator/**
+    - /download/**
+    - /static/**
+    - /favicon.ico
+    - /v3/api-docs/**
+    - /swagger
+    - /swagger-ui/**
+    - /css/*
+    - /js/*
+    - /druid/**
+    - /admin/base/open/**
+  logUrls:
+    - /admin/base/open/register
+    - /admin/base/open/registerSmsCode
+    - /
+    - /**/eps
+    - /app/**
+    - /css/*
+    - /js/*
+    - /favicon.ico
 
-# Hpwtop相关配置
-hpwtop:
-  # 初始化数据
-  initData: true
-
-# 文档
 springdoc:
   api-docs:
-    #是否开启文档功能 本地为了配合eps功能不可关闭
+    path: /v3/api-docs
     enabled: true
+  swagger-ui:
+    path: /swagger
   group-configs:
     - group: app
       paths-to-match: /app/**
     - group: admin
       paths-to-match: /admin/**
 
-# 设置日志级别
+mybatis-flex:
+  mapper-locations: [ "classpath*:/mapper/**/*.xml" ]
+  type-aliases-package: com.hpwtop.**.entity.*
+  global-config:
+    print-banner: false
+
+hpwtop:
+  cacheName: comm
+  plugin:
+    path: assets/plugin
+  token:
+    expire: 1800
+    refreshExpire: 604800
+  file:
+    mode: cos
+    local:
+      base-url: http://127.0.0.1:${server.port}/upload
+    cos:
+      bucket: littleledger-1306005259
+      region: ap-guangzhou
+      domain:
+      path-prefix: upload
+      secret-id: ${COS_SECRET_ID:}
+      secret-key: ${COS_SECRET_KEY:}
+  log:
+    max-byte-length: 1024
+    core-pool-size-multiplier: 2
+    max-pool-size-multiplier: 3
+    queue-capacity-multiplier: 3
+  ai:
+    default-provider: deepseek
+    deepseek:
+      base-url: https://api.deepseek.com
+      model: deepseek-flash
+      api-key: ${DEEPSEEK_API_KEY:}
+      timeout-seconds: 60
+  sms:
+    enabled: ${SMS_ENABLED:true}
+    app-name: 拾账记
+    debug-return-code: ${SMS_DEBUG_RETURN_CODE:false}
+    spug:
+      url: ${SPUG_SMS_URL:https://push.spug.cc/sms/9FeAsecGSVSIvqosc12RSw}
+      timeout-millis: 10000
+  mail:
+    enabled: ${MAIL_ENABLED:true}
+    from-name: 拾账记
+    from-address: ${MAIL_FROM_ADDRESS:}
+  multi-tenant:
+    enable: false
+  initData: true
+
+auto-table:
+  show-banner: false
+  enable: true
+  autoDropIndex: true
+  superInsertPosition: before
+  model-package: com.hpwtop.**.entity
+
+leaf:
+  segment:
+    enable: false
+
 logging:
   level:
     com.hpwtop: debug

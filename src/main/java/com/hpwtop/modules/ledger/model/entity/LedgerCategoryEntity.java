@@ -15,6 +15,9 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护部分索引、约束和触发器。
 @Table(value = "ledger_category", comment = "收支分类管理表")
 public class LedgerCategoryEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键 ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;
@@ -69,6 +72,8 @@ public class LedgerCategoryEntity {
     private Integer sortOrder;
     /** 是否为系统内置数据。 */
     private Boolean isSystem;
+    /** 关联的系统预设收支分类原数据 ID（复制自系统预设时写入原记录 ID，系统预设自身或自建为 null）。 */
+    private Long systemPresetId;
     /** 状态：1=启用，0=停用。 */
     private Integer status;
     /** 备注信息。 */

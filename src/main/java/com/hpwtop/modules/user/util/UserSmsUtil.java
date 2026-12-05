@@ -4,12 +4,6 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.hpwtop.core.cache.HpwtopCache;
 import com.hpwtop.core.exception.HpwtopPreconditions;
-import com.hpwtop.core.plugin.service.HpwtopPluginService;
-import com.hpwtop.core.util.HpwtopPluginInvokers;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -30,7 +24,7 @@ public class UserSmsUtil {
         ALL,
     }
 
-    private final HpwtopPluginService hpwtopPluginService;
+    private final com.hpwtop.core.notify.SmsNotifyService smsNotifyService;
 
     private final HpwtopCache hpwtopCache;
 
@@ -70,21 +64,6 @@ public class UserSmsUtil {
      * @param code
      */
     public void send(String phone, String code) {
-        List<String> phones = new ArrayList<>();
-        phones.add(phone);
-
-        Map<String, Object> params = new HashMap<>();
-        params.put("code", code);
-        // 插件key sms-tx、sms-ali，哪个实例存在就调用哪个
-        if (hpwtopPluginService.getInstanceWithoutCheck("sms-tx") != null) {
-            // 调用腾讯短信插件
-            HpwtopPluginInvokers.invoke("sms-tx", "send", phones, params);
-        } else if (hpwtopPluginService.getInstanceWithoutCheck("sms-ali") != null) {
-            // 调用阿里短信插件
-            HpwtopPluginInvokers.invoke("sms-ali", "send", phones, params);
-        } else {
-            // 未找到短信插件
-            log.error("未找到短信插件，请前往插件市场下载安装");
-        }
+        smsNotifyService.sendVerificationCode(phone, code, 10);
     }
 }

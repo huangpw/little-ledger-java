@@ -314,7 +314,7 @@ public class LedgerRecordServiceImpl implements LedgerRecordService {
         LedgerAccountEntity account = accountMapper.selectOneByQuery(
             QueryWrapper.create()
                 .eq(LedgerAccountEntity::getId, accountId)
-                .eq(LedgerAccountEntity::getUserId, ownerUserId)
+                .eq(LedgerAccountEntity::getUserId, ownerUserId, com.hpwtop.modules.ledger.security.LedgerBookScope.current() == null || com.hpwtop.modules.ledger.security.LedgerBookScope.current().personal())
                 .eq(LedgerAccountEntity::getIsDeleted, false));
         if (account == null || !Integer.valueOf(1).equals(account.getStatus())) {
             throw new HpwtopException("所选资金账户不存在、已停用或不属于该用户", 400);
@@ -327,7 +327,7 @@ public class LedgerRecordServiceImpl implements LedgerRecordService {
             QueryWrapper.create()
                 .eq(LedgerCategoryEntity::getId, categoryId)
                 .eq(LedgerCategoryEntity::getIsDeleted, false)
-                .in(LedgerCategoryEntity::getUserId, List.of(SYSTEM_USER_ID, ownerUserId)));
+                .in(LedgerCategoryEntity::getUserId, List.of(SYSTEM_USER_ID, ownerUserId), com.hpwtop.modules.ledger.security.LedgerBookScope.current() == null || com.hpwtop.modules.ledger.security.LedgerBookScope.current().personal()));
         if (category == null || !Integer.valueOf(1).equals(category.getStatus())
             || !Boolean.TRUE.equals(category.getIsSelectable())) {
             throw new HpwtopException("请选择已启用且可选的收支分类", 400);

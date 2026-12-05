@@ -24,6 +24,7 @@ import org.springframework.util.StringUtils;
 @Service
 @RequiredArgsConstructor
 public class LedgerMessageServiceImpl implements LedgerMessageService {
+    private static final long DEFAULT_LEDGER_ID = 0L;
     private static final String DEFAULT_ICON_COLOR = "#006A42";
     private static final String DEFAULT_ICON_BG_COLOR = "#FFF1F2";
     private static final String DEFAULT_JUMP_TYPE = "none";
@@ -44,6 +45,9 @@ public class LedgerMessageServiceImpl implements LedgerMessageService {
 
         LedgerMessageEntity entity = validatedChanges(form, true);
 
+        if (entity.getLedgerId() == null) {
+            entity.setLedgerId(DEFAULT_LEDGER_ID);
+        }
         if (entity.getIcon() == null) {
             entity.setIcon("");
         }
@@ -180,11 +184,13 @@ public class LedgerMessageServiceImpl implements LedgerMessageService {
         QueryWrapper query = activeMessages();
 
         if (form != null) {
+            validateLedgerId(form.getLedgerId());
             validateTargetScope(form.getTargetScope());
             validateJumpType(form.getJumpType());
             validatePublishStatus(form.getPublishStatus());
 
-            query.eq(LedgerMessageEntity::getMsgType,
+            query.eq(LedgerMessageEntity::getLedgerId, form.getLedgerId(), form.getLedgerId() != null)
+                .eq(LedgerMessageEntity::getMsgType,
                     StringUtils.hasText(form.getMsgType()) ? form.getMsgType().strip() : null,
                     StringUtils.hasText(form.getMsgType()))
                 .eq(LedgerMessageEntity::getTargetScope, form.getTargetScope(), form.getTargetScope() != null)
@@ -211,6 +217,7 @@ public class LedgerMessageServiceImpl implements LedgerMessageService {
         if (form != null && StringUtils.hasText(form.getOrder())) {
             boolean asc = !"desc".equalsIgnoreCase(form.getSort());
             switch (form.getOrder()) {
+                case "ledgerId" -> query.orderBy(LedgerMessageEntity::getLedgerId, asc);
                 case "msgType" -> query.orderBy(LedgerMessageEntity::getMsgType, asc);
                 case "targetScope" -> query.orderBy(LedgerMessageEntity::getTargetScope, asc);
                 case "publishStatus" -> query.orderBy(LedgerMessageEntity::getPublishStatus, asc);
@@ -230,6 +237,7 @@ public class LedgerMessageServiceImpl implements LedgerMessageService {
     private LedgerMessageEntity validatedChanges(LedgerMessageForm form, boolean creating) {
         LedgerMessageEntity changes = new LedgerMessageEntity();
         BeanUtils.copyProperties(form, changes);
+        validateLedgerId(changes.getLedgerId());
 
         if (creating && !StringUtils.hasText(changes.getMsgType())) {
             throw new HpwtopException("消息类型必填", 400);
@@ -300,6 +308,12 @@ public class LedgerMessageServiceImpl implements LedgerMessageService {
         validatePublishStatus(changes.getPublishStatus());
 
         return changes;
+    }
+
+    private void validateLedgerId(Long ledgerId) {
+        if (ledgerId != null && ledgerId < DEFAULT_LEDGER_ID) {
+            throw new HpwtopException("所属账本 ID 不能为负数", 400);
+        }
     }
 
     private void validateTargetScope(Integer targetScope) {

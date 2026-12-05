@@ -399,6 +399,31 @@
                                 "childMenus": []
                             }
                         ]
+                    },
+                    {
+                        "name": "发送记录",
+                        "router": "/sys/send-record",
+                        "perms": null,
+                        "type": 1,
+                        "icon": "icon-log",
+                        "orderNum": 2,
+                        "viewPath": "modules/base/views/send-record.vue",
+                        "keepAlive": true,
+                        "isShow": true,
+                        "childMenus": [
+                            {
+                                "name": "查看",
+                                "router": null,
+                                "perms": "base:sys:sendRecord:page",
+                                "type": 2,
+                                "icon": null,
+                                "orderNum": 0,
+                                "viewPath": null,
+                                "keepAlive": false,
+                                "isShow": true,
+                                "childMenus": []
+                            }
+                        ]
                     }
                 ]
             },
@@ -1003,6 +1028,18 @@
                         "childMenus": []
                     }
                 ]
+            },
+            {
+                "name": "账本管理",
+                "router": "/ledger/book",
+                "perms": null,
+                "type": 1,
+                "icon": "icon-menu",
+                "orderNum": 3,
+                "viewPath": "modules/ledger/views/book/index.vue",
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
             }
         ]
     },

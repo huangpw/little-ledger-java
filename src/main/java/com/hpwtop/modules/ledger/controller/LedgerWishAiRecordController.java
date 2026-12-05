@@ -9,6 +9,7 @@ import com.hpwtop.modules.ledger.model.entity.LedgerWishAiRecordEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordDeleteForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordQueryForm;
+import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordRecognizeForm;
 import com.hpwtop.modules.ledger.model.vo.LedgerWishAiRecordSummary;
 import com.hpwtop.modules.ledger.service.LedgerWishAiRecordService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -70,5 +71,11 @@ public class LedgerWishAiRecordController {
     @PostMapping("/summary")
     public R<LedgerWishAiRecordSummary> summary(@RequestBody(required = false) LedgerWishAiRecordQueryForm form) {
         return R.ok(service.summary(HpwtopSecurityUtil.getCurrentUserId(), form));
+    }
+
+    @Operation(summary = "AI多图识物解析（多张图片综合解析为一份商品数据）")
+    @PostMapping("/recognize")
+    public R<LedgerWishAiRecordEntity> recognize(@RequestBody LedgerWishAiRecordRecognizeForm form) {
+        return R.ok(service.recognize(HpwtopSecurityUtil.getCurrentUserId(), form));
     }
 }

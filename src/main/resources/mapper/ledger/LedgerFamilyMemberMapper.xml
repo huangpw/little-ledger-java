@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerFamilyMemberMapper">
+    <sql id="Base_Column_List">
+        id, ledger_id, user_id, role, status,
+        approval_status, is_guardian, approved_by,
+        approved_at, joined_at, left_at
+    </sql>
+</mapper>

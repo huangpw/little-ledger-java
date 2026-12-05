@@ -26,7 +26,10 @@ public class BaseLogFilter implements Filter {
         throws IOException, ServletException {
         // 记录日志
         HttpServletRequest request = (HttpServletRequest) servletRequest;
-        baseSysLogService.record(request, (JSONObject) request.getAttribute("requestParams"));
+        // 账本管理接口不写入通用请求参数日志。
+        if (!request.getRequestURI().startsWith("/ledger/book/")) {
+            baseSysLogService.record(request, (JSONObject) request.getAttribute("requestParams"));
+        }
         filterChain.doFilter(servletRequest, servletResponse);
     }
 

@@ -61,6 +61,11 @@ public class DataScopeHelper {
         LambdaGetter<T> userIdGetter,
         LambdaGetter<T> idGetter
     ) {
+        var book = com.hpwtop.modules.ledger.security.LedgerBookScope.current();
+        if (book != null) {
+            if (book.personal()) query.eq(userIdGetter, book.sourceUserId());
+            return;
+        }
         DataScopeContext scope = currentScope(fallbackUserId);
         if (scope.isAll()) {
             return;
@@ -86,6 +91,11 @@ public class DataScopeHelper {
         LambdaGetter<T> userIdGetter,
         Long systemUserId
     ) {
+        var book = com.hpwtop.modules.ledger.security.LedgerBookScope.current();
+        if (book != null) {
+            if (book.personal()) query.in(userIdGetter, java.util.List.of(book.sourceUserId(),systemUserId));
+            return;
+        }
         DataScopeContext scope = currentScope(fallbackUserId);
         if (scope.isAll()) {
             return;
@@ -112,6 +122,8 @@ public class DataScopeHelper {
      * 校验当前用户是否有权访问指定归属用户的数据（支持非后台场景回退）
      */
     public boolean canAccessUser(Long fallbackUserId, Long targetUserId) {
+        var book = com.hpwtop.modules.ledger.security.LedgerBookScope.current();
+        if(book!=null)return !book.personal() || java.util.Objects.equals(book.sourceUserId(),targetUserId);
         return currentScope(fallbackUserId).canAccessUser(targetUserId);
     }
 
@@ -128,6 +140,7 @@ public class DataScopeHelper {
      * 当前用户是否拥有全部数据权限
      */
     public boolean isAllDataScope() {
+        if(com.hpwtop.modules.ledger.security.LedgerBookScope.current()!=null)return false;
         return currentScope().isAll();
     }
 }

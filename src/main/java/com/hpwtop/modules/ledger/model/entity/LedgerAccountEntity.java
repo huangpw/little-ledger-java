@@ -13,6 +13,9 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore
 @Table(value = "ledger_account", comment = "用户资金账户")
 public class LedgerAccountEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;

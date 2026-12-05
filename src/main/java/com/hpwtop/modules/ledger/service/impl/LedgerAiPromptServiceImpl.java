@@ -27,7 +27,7 @@ public class LedgerAiPromptServiceImpl implements LedgerAiPromptService {
     private static final BigDecimal DEFAULT_TEMPERATURE = new BigDecimal("0.20");
     private static final BigDecimal MAX_TEMPERATURE = new BigDecimal("2.00");
     private static final Set<Integer> STATUSES = Set.of(0, 1);
-    private static final Set<String> BUILTIN_CODES = Set.of("bill_ocr", "wish_item_recognize");
+    private static final Set<String> BUILTIN_CODES = Set.of("bill_ocr", "wish_item_recognize", "wish_link_parse");
 
     private final LedgerAiPromptMapper mapper;
 

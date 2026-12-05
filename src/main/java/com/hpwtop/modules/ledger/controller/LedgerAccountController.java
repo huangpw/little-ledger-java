@@ -49,8 +49,8 @@ public class LedgerAccountController {
 
     @Operation(summary = "批量删除资金账户")
     @PostMapping("/delete")
-    public R<Void> delete(@RequestBody LedgerAccountDeleteForm form) {
-        service.delete(HpwtopSecurityUtil.getCurrentUserId(), form.ids());
+    public R<Void> delete(@RequestBody(required = false) LedgerAccountDeleteForm form) {
+        service.delete(HpwtopSecurityUtil.getCurrentUserId(), form == null ? null : form.ids());
         return R.ok();
     }
 

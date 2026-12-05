@@ -4,6 +4,7 @@ import com.hpwtop.core.request.PageResult;
 import com.hpwtop.modules.ledger.model.entity.LedgerWishAiRecordEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordQueryForm;
+import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordRecognizeForm;
 import com.hpwtop.modules.ledger.model.vo.LedgerWishAiRecordSummary;
 import java.util.List;
 
@@ -21,4 +22,9 @@ public interface LedgerWishAiRecordService {
     PageResult<LedgerWishAiRecordEntity> page(Long operatorId, LedgerWishAiRecordQueryForm form);
 
     LedgerWishAiRecordSummary summary(Long operatorId, LedgerWishAiRecordQueryForm form);
+
+    /**
+     * 根据上传的多张图片调用多模态 AI 综合解析为一份商品结构化数据。
+     */
+    LedgerWishAiRecordEntity recognize(Long operatorId, LedgerWishAiRecordRecognizeForm form);
 }

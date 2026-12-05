@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface LedgerMessageUserMapper extends BaseMapper<LedgerMessageUserEntity> {
     Long upsertReadStatus(
+        @Param("ledgerId") Long ledgerId,
         @Param("messageId") Long messageId,
         @Param("userId") Long userId,
         @Param("isRead") boolean isRead,

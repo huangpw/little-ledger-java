@@ -14,9 +14,16 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护部分索引、约束和触发器。
 @Table(value = "ledger_account_type", comment = "账户类型")
 public class LedgerAccountTypeEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;
+    /** 所属用户ID（0表示系统预设，>0对应 base_sys_user.id）。 */
+    private Long userId;
+    /** 所属账本ID（0表示系统预设模板，>0对应 ledger_book.id）。 */
+    private Long ledgerId;
     /** 父级ID（0为顶级大类）。 */
     private Long parentId;
     /** 祖级路径，逗号分隔（如 0,1）。 */
@@ -54,6 +61,8 @@ public class LedgerAccountTypeEntity {
     private Integer sortOrder;
     /** 是否系统内置预设。 */
     private Boolean isSystem;
+    /** 关联的系统预设账户类型原数据 ID（复制自系统预设时写入原记录 ID，系统预设自身或自建为 null）。 */
+    private Long systemPresetId;
     /** 是否系统置顶，同级内优先显示。 */
     private Boolean isPinned;
     /** 状态（1=启用，0=停用）。 */
@@ -70,6 +79,10 @@ public class LedgerAccountTypeEntity {
     private Long updatedBy;
     /** 最后更新时间。 */
     private OffsetDateTime updatedAt;
+
+    /** 所属用户名称（非持久化字段，按 userId 回填）。 */
+    @Column(ignore = true)
+    private String userName;
 
     /** 子节点列表（仅用于返回树形结构，不持久化）。 */
     @Column(ignore = true)

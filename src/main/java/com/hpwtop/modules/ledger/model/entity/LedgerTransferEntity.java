@@ -16,12 +16,15 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护部分索引、约束和触发器。
 @Table(value = "ledger_transfer", comment = "记账管理-账户互转记录表")
 public class LedgerTransferEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键 ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;
     /** 所属用户 ID。 */
     private Long userId;
-    /** 所属账本 ID（0 表示默认账本）。 */
+    /** 所属账本 ID（未传时由服务端解析个人账本）。 */
     private Long ledgerId;
     /** 转账类型：self_transfer=内部互转，credit_repay=信用卡还款，transfer_in=他人转入，transfer_out=转出给他人，borrow_in=借入资金，lend_out=借出资金。 */
     private String transferType;

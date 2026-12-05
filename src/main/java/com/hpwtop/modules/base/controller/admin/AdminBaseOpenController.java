@@ -55,6 +55,19 @@ public class AdminBaseOpenController {
         return R.ok(baseSysLoginService.login(baseSysLoginDto));
     }
 
+    @Operation(summary = "发送注册短信验证码")
+    @PostMapping("/registerSmsCode")
+    public R registerSmsCode(@RequestBody Map<String, Object> body) {
+        String phone = body == null || body.get("phone") == null ? "" : body.get("phone").toString();
+        return R.ok(baseSysLoginService.sendRegisterSmsCode(phone));
+    }
+
+    @Operation(summary = "新用户注册")
+    @PostMapping("/register")
+    public R register(@RequestBody com.hpwtop.modules.base.dto.sys.BaseSysRegisterDto registerDto) {
+        return R.ok(baseSysLoginService.register(registerDto));
+    }
+
     @Operation(summary = "验证码")
     @GetMapping("/captcha")
     public R captcha(@Parameter(description = "类型：svg|base64") @RequestParam(defaultValue = "base64") String type,

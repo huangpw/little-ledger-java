@@ -21,6 +21,7 @@ import org.dromara.autotable.annotation.Ignore;
 public abstract class BaseEntity<T extends Model<T>> extends Model<T> implements Serializable {
 
     @Id(keyType = KeyType.Auto, comment = "ID")
+    @ColumnDefine(comment = "主键ID")
     protected Long id;
 
     @Column(onInsertValue = "now()")

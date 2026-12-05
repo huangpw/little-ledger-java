@@ -15,6 +15,8 @@ public class LedgerMessageQueryForm {
     /** 模糊查询关键字。 */
     private String keyWord;
 
+    /** 所属账本ID（0表示全局/平台消息，>0对应 ledger_book.id）。 */
+    private Long ledgerId;
     /** 消息类型（字典码：msg_type）。 */
     private String msgType;
     /** 发送范围（1=指定用户，2=全员广播）。 */

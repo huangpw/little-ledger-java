@@ -13,6 +13,9 @@ import org.dromara.autotable.annotation.Ignore;
 @Ignore // PostgreSQL 脚本维护部分索引、约束和触发器。
 @Table(value = "ledger_wish", comment = "心愿清单-心愿商品管理表")
 public class LedgerWishEntity {
+    /** 登录用户域：ADMIN或APP，与userId一起区分真实归属。 */
+    private String userType;
+
     /** 主键ID。 */
     @Id(keyType = KeyType.Auto)
     private Long id;
@@ -32,6 +35,8 @@ public class LedgerWishEntity {
 
     /** 心愿所属分类编码。 */
     private String categoryCode;
+    /** 心愿标签编码（字典 wish_tag）。 */
+    private String wishTag;
     /** 优先级别（1=高优先级，2=日常心愿，3=长远梦想）。 */
     private Integer priority;
 
@@ -55,6 +60,8 @@ public class LedgerWishEntity {
     private Boolean autoTransferSurplus;
     /** 是否在首页看板置顶展示。 */
     private Boolean isPinnedHome;
+    /** 是否设为优先心愿。 */
+    private Boolean isPriority;
     /** 心愿达成宣言/备忘录。 */
     private String declaration;
 

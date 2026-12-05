@@ -26,6 +26,7 @@ import com.hpwtop.modules.base.mapper.sys.BaseSysDepartmentMapper;
 import com.hpwtop.modules.base.mapper.sys.BaseSysUserMapper;
 import com.hpwtop.modules.base.service.sys.BaseSysPermsService;
 import com.hpwtop.modules.base.service.sys.BaseSysUserService;
+import com.hpwtop.modules.ledger.service.LedgerUserInitService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.update.UpdateChain;
@@ -48,6 +49,8 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
     final private BaseSysPermsService baseSysPermsService;
 
     final private BaseSysDepartmentMapper baseSysDepartmentMapper;
+
+    final private LedgerUserInitService ledgerUserInitService;
 
     @Override
     public Object page(JSONObject requestParams, Page<BaseSysUserEntity> page, QueryWrapper qw) {
@@ -160,6 +163,10 @@ public class BaseSysUserServiceImpl extends BaseServiceImpl<BaseSysUserMapper, B
         HpwtopPreconditions.check(check != null, "用户名已存在");
         entity.setPassword(MD5.create().digestHex(entity.getPassword()));
         super.add(requestParams, entity);
+        if (entity.getId() != null && !"admin".equals(entity.getUsername())) {
+            ledgerUserInitService.initDefaultLedgerDataForNewUser(
+                entity.getId(), HpwtopSecurityUtil.getCurrentUserId());
+        }
         return entity.getId();
     }
 

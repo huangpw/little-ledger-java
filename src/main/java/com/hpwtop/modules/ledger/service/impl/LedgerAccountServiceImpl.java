@@ -356,7 +356,7 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
                 if (ledgerId == SHARED_LEDGER_ID) {
                     query.eq(LedgerAccountEntity::getLedgerId, SHARED_LEDGER_ID);
                 } else {
-                    query.in(LedgerAccountEntity::getLedgerId, List.of(SHARED_LEDGER_ID, ledgerId));
+                    query.eq(LedgerAccountEntity::getLedgerId, ledgerId);
                 }
             }
             query.eq(LedgerAccountEntity::getParentTypeId, form.getParentTypeId(), form.getParentTypeId() != null)

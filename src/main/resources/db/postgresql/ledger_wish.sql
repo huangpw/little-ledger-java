@@ -13,8 +13,9 @@ CREATE TABLE IF NOT EXISTS ledger_wish (
     cover_url             VARCHAR(500)   NOT NULL DEFAULT '',         -- 心愿封面图URL（用户上传COS或壁纸灵感库选中）
     source_type           VARCHAR(16)    NOT NULL DEFAULT 'manual',   -- 添加方式：manual=手动，link_parse=链接识别，ai_photo=AI识物
 
-    -- 分类与优先级
+    -- 分类、标签与优先级
     category_code         VARCHAR(32)    NOT NULL DEFAULT 'digital',  -- 心愿分类
+    wish_tag              VARCHAR(64)    NOT NULL DEFAULT '',         -- 心愿标签（字典 wish_tag）
     priority              SMALLINT       NOT NULL DEFAULT 2,          -- 优先级：1=高优先级，2=日常心愿，3=长远梦想
 
     -- 目标金额与金库存款
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS ledger_wish (
     -- 自动化、置顶与宣言
     auto_transfer_surplus BOOLEAN        NOT NULL DEFAULT FALSE,      -- 消费结余自动转入心愿金库开关
     is_pinned_home        BOOLEAN        NOT NULL DEFAULT FALSE,      -- 在首页看板置顶展示心愿卡片开关
+    is_priority           BOOLEAN        NOT NULL DEFAULT FALSE,      -- 是否设为优先心愿
     declaration           VARCHAR(300)   NOT NULL DEFAULT '',         -- 心愿达成宣言 / 备忘录（仅自己可见）
 
     -- 心愿状态与排序（1=想要，2=对比中，3=进行中，4=已存满，5=已圆梦，6=已取消）
@@ -56,9 +58,11 @@ CREATE TABLE IF NOT EXISTS ledger_wish (
     CONSTRAINT chk_wish_monthly_amt CHECK (monthly_save_amount IS NULL OR monthly_save_amount >= 0)
 );
 
--- 兼容已有表：扩展 status 约束支持 6 个状态（1=想要，2=对比中，3=进行中，4=已存满，5=已圆梦，6=已取消）
+-- 兼容已有表：扩展 status 约束支持 6 个状态，并补充 wish_tag、is_priority 列
 ALTER TABLE ledger_wish DROP CONSTRAINT IF EXISTS chk_wish_status;
 ALTER TABLE ledger_wish ADD CONSTRAINT chk_wish_status CHECK (status IN (1, 2, 3, 4, 5, 6));
+ALTER TABLE ledger_wish ADD COLUMN IF NOT EXISTS wish_tag VARCHAR(64) NOT NULL DEFAULT '';
+ALTER TABLE ledger_wish ADD COLUMN IF NOT EXISTS is_priority BOOLEAN NOT NULL DEFAULT FALSE;
 
 COMMENT ON TABLE  ledger_wish                       IS '心愿清单-心愿商品管理表';
 COMMENT ON COLUMN ledger_wish.id                    IS '主键ID';
@@ -69,6 +73,7 @@ COMMENT ON COLUMN ledger_wish.product_url           IS '商品链接（智能识
 COMMENT ON COLUMN ledger_wish.cover_url             IS '心愿封面图片URL';
 COMMENT ON COLUMN ledger_wish.source_type           IS '添加来源（manual/link_parse/ai_photo）';
 COMMENT ON COLUMN ledger_wish.category_code         IS '心愿所属分类编码';
+COMMENT ON COLUMN ledger_wish.wish_tag              IS '心愿标签编码（字典 wish_tag）';
 COMMENT ON COLUMN ledger_wish.priority              IS '优先级别（1=高优先级，2=日常心愿，3=长远梦想）';
 COMMENT ON COLUMN ledger_wish.currency_code         IS '币种代码';
 COMMENT ON COLUMN ledger_wish.target_amount         IS '目标总金额';
@@ -79,6 +84,7 @@ COMMENT ON COLUMN ledger_wish.monthly_save_amount   IS '每月计划/推荐存�
 COMMENT ON COLUMN ledger_wish.target_date           IS '目标达成日期';
 COMMENT ON COLUMN ledger_wish.auto_transfer_surplus IS '消费结余是否自动转入心愿金库';
 COMMENT ON COLUMN ledger_wish.is_pinned_home        IS '是否在首页看板置顶展示';
+COMMENT ON COLUMN ledger_wish.is_priority           IS '是否设为优先心愿';
 COMMENT ON COLUMN ledger_wish.declaration           IS '心愿达成宣言/备忘录';
 COMMENT ON COLUMN ledger_wish.status                IS '心愿状态（1=想要，2=对比中，3=进行中，4=已存满，5=已圆梦，6=已取消）';
 COMMENT ON COLUMN ledger_wish.achieved_at           IS '达标/圆梦时间';

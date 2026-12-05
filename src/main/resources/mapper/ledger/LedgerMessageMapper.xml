@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hpwtop.modules.ledger.mapper.LedgerMessageMapper">
     <sql id="Base_Column_List">
-        id, msg_type, title, content,
+        id, ledger_id, msg_type, title, content,
         icon, icon_color, icon_bg_color,
         target_scope, jump_type, jump_url, jump_params, biz_id,
         publish_status, publish_time,
