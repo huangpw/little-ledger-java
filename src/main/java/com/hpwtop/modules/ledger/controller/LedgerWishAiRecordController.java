@@ -6,6 +6,7 @@ import com.hpwtop.core.request.PageResult;
 import com.hpwtop.core.request.R;
 import com.hpwtop.core.util.HpwtopSecurityUtil;
 import com.hpwtop.modules.ledger.model.entity.LedgerWishAiRecordEntity;
+import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordAdoptForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordDeleteForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordQueryForm;
@@ -77,5 +78,12 @@ public class LedgerWishAiRecordController {
     @PostMapping("/recognize")
     public R<LedgerWishAiRecordEntity> recognize(@RequestBody LedgerWishAiRecordRecognizeForm form) {
         return R.ok(service.recognize(HpwtopSecurityUtil.getCurrentUserId(), form));
+    }
+
+    @Operation(summary = "采纳AI识物记录并同步创建心愿商品")
+    @PostMapping("/adopt")
+    public R<Map<String, Long>> adopt(@RequestBody LedgerWishAiRecordAdoptForm form) {
+        return R.ok(Map.of("wishId", service.adopt(HpwtopSecurityUtil.getCurrentUserId(),
+            form == null ? null : form.id())));
     }
 }

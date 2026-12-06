@@ -86,4 +86,8 @@ public class LedgerWishVaultEntity {
     /** 转入账户主题色（关联查询返回，不持久化）。 */
     @Column(ignore = true)
     private String toAccountThemeColor;
+
+    /** 所属账本简称（非持久化字段，按 ledgerId 回填）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
 }

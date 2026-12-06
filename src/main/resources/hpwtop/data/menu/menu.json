@@ -424,6 +424,43 @@
                                 "childMenus": []
                             }
                         ]
+                    },
+                    {
+                        "name": "异常管理",
+                        "router": "/sys/error-log",
+                        "perms": null,
+                        "type": 1,
+                        "icon": "icon-log",
+                        "orderNum": 3,
+                        "viewPath": "modules/base/views/error-log.vue",
+                        "keepAlive": true,
+                        "isShow": true,
+                        "childMenus": [
+                            {
+                                "name": "查看",
+                                "router": null,
+                                "perms": "base:sys:errorLog:page,base:sys:errorLog:info",
+                                "type": 2,
+                                "icon": null,
+                                "orderNum": 0,
+                                "viewPath": null,
+                                "keepAlive": false,
+                                "isShow": true,
+                                "childMenus": []
+                            },
+                            {
+                                "name": "管理",
+                                "router": null,
+                                "perms": "base:sys:errorLog:resolve,base:sys:errorLog:delete,base:sys:errorLog:clear,base:sys:errorLog:test",
+                                "type": 2,
+                                "icon": null,
+                                "orderNum": 1,
+                                "viewPath": null,
+                                "keepAlive": false,
+                                "isShow": true,
+                                "childMenus": []
+                            }
+                        ]
                     }
                 ]
             },

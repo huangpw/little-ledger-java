@@ -30,6 +30,8 @@ import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -47,6 +49,8 @@ public class LedgerWishVaultServiceImpl implements LedgerWishVaultService {
     private final LedgerWishMapper wishMapper;
     private final LedgerAccountMapper accountMapper;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -282,6 +286,7 @@ public class LedgerWishVaultServiceImpl implements LedgerWishVaultService {
         }
         Set<Long> wishIds = new HashSet<>();
         Set<Long> accountIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerWishVaultEntity item : records) {
             if (item.getWishId() != null) {
                 wishIds.add(item.getWishId());
@@ -291,6 +296,9 @@ public class LedgerWishVaultServiceImpl implements LedgerWishVaultService {
             }
             if (item.getToAccountId() != null) {
                 accountIds.add(item.getToAccountId());
+            }
+            if (item.getLedgerId() != null && item.getLedgerId() > 0) {
+                ledgerIds.add(item.getLedgerId());
             }
         }
         Map<Long, LedgerWishEntity> wishMap = new HashMap<>();
@@ -305,6 +313,7 @@ public class LedgerWishVaultServiceImpl implements LedgerWishVaultService {
                 accountMap.put(acc.getId(), acc);
             }
         }
+        Map<Long, String> shortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
         for (LedgerWishVaultEntity item : records) {
             LedgerWishEntity wish = wishMap.get(item.getWishId());
             if (wish != null) {
@@ -321,6 +330,9 @@ public class LedgerWishVaultServiceImpl implements LedgerWishVaultService {
             if (toAcc != null) {
                 item.setToAccountName(toAcc.getAccountName());
                 item.setToAccountThemeColor(toAcc.getThemeColor());
+            }
+            if (item.getLedgerId() != null) {
+                item.setLedgerShortName(shortNameMap.get(item.getLedgerId()));
             }
         }
     }

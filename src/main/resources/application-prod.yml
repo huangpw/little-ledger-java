@@ -160,6 +160,16 @@ hpwtop:
     enabled: ${MAIL_ENABLED:false}
     from-name: 拾账记
     from-address: ${MAIL_FROM_ADDRESS:}
+  error-monitor:
+    enabled: ${ERROR_MONITOR_ENABLED:true}
+    mail-enabled: ${ERROR_MONITOR_MAIL_ENABLED:true}
+    to-address: ${ERROR_NOTIFY_EMAIL:1042850644@qq.com}
+    cooldown-minutes: ${ERROR_MONITOR_COOLDOWN_MINUTES:10}
+  # 客户端发布版本配置（用于下载中心与 Tauri 桌面端检查升级）
+  release:
+    version: ${APP_RELEASE_VERSION:1.0.1}
+    release-date: 2026-12-05
+    force-update: false
   multi-tenant:
     enable: false
   initData: false

@@ -30,6 +30,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -50,6 +52,8 @@ public class LedgerTransferServiceImpl implements LedgerTransferService {
     private final LedgerTransferMapper mapper;
     private final LedgerAccountMapper accountMapper;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -340,12 +344,16 @@ public class LedgerTransferServiceImpl implements LedgerTransferService {
             return;
         }
         Set<Long> accountIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerTransferEntity item : transfers) {
             if (item.getFromAccountId() != null) {
                 accountIds.add(item.getFromAccountId());
             }
             if (item.getToAccountId() != null) {
                 accountIds.add(item.getToAccountId());
+            }
+            if (item.getLedgerId() != null && item.getLedgerId() > 0) {
+                ledgerIds.add(item.getLedgerId());
             }
         }
         Map<Long, LedgerAccountEntity> accountMap = new HashMap<>();
@@ -354,6 +362,7 @@ public class LedgerTransferServiceImpl implements LedgerTransferService {
                 accountMap.put(acc.getId(), acc);
             }
         }
+        Map<Long, String> shortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
         for (LedgerTransferEntity item : transfers) {
             LedgerAccountEntity fromAcc = accountMap.get(item.getFromAccountId());
             if (fromAcc != null) {
@@ -364,6 +373,9 @@ public class LedgerTransferServiceImpl implements LedgerTransferService {
             if (toAcc != null) {
                 item.setToAccountName(toAcc.getAccountName());
                 item.setToAccountThemeColor(toAcc.getThemeColor());
+            }
+            if (item.getLedgerId() != null) {
+                item.setLedgerShortName(shortNameMap.get(item.getLedgerId()));
             }
         }
     }

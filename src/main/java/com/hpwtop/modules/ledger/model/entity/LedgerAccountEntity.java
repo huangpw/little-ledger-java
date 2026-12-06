@@ -26,6 +26,9 @@ public class LedgerAccountEntity {
     private String userName;
     /** 所属账本ID（0为全局账户）。 */
     private Long ledgerId;
+    /** 所属账本简称（关联查询返回，不持久化）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
     /** 账户类型明细ID（关联 ledger_account_type.id）。 */
     private Long accountTypeId;
     /** 账户一级大类ID（冗余字段，优化分组查询）。 */

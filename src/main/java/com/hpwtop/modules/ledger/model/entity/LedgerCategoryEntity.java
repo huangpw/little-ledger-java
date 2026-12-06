@@ -97,4 +97,8 @@ public class LedgerCategoryEntity {
     @Column(ignore = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<LedgerCategoryEntity> children;
+
+    /** 所属账本简称（非持久化字段，按 ledgerId 回填）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
 }

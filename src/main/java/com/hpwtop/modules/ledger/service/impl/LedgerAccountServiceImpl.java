@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -47,6 +48,7 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
     private final BaseSysUserMapper sysUserMapper;
     private final UserInfoMapper userInfoMapper;
     private final DataScopeHelper dataScopeHelper;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -69,6 +71,16 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
         }
         if (account.getLedgerId() == null) {
             account.setLedgerId(SHARED_LEDGER_ID);
+        }
+        if (account.getSortOrder() == null || account.getSortOrder() <= 0) {
+            LedgerAccountEntity latest = mapper.selectOneByQuery(activeAccounts()
+                .select(LedgerAccountEntity::getSortOrder)
+                .eq(LedgerAccountEntity::getUserId, ownerUserId)
+                .eq(LedgerAccountEntity::getLedgerId, account.getLedgerId())
+                .orderBy(LedgerAccountEntity::getSortOrder, false)
+                .limit(1));
+            int maxSort = (latest != null && latest.getSortOrder() != null) ? latest.getSortOrder() : 0;
+            account.setSortOrder(maxSort + 1);
         }
         if (Boolean.TRUE.equals(account.getIsDefault())) {
             mapper.clearDefault(ownerUserId, userId, null);
@@ -220,6 +232,7 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
         }
         Set<Long> typeIds = new HashSet<>();
         Set<Long> userIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerAccountEntity account : accounts) {
             if (account.getAccountTypeId() != null) {
                 typeIds.add(account.getAccountTypeId());
@@ -230,6 +243,9 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
             if (account.getUserId() != null && account.getUserId() > 0) {
                 userIds.add(account.getUserId());
             }
+            if (account.getLedgerId() != null && account.getLedgerId() > SHARED_LEDGER_ID) {
+                ledgerIds.add(account.getLedgerId());
+            }
         }
         Map<Long, LedgerAccountTypeEntity> typeMap = new HashMap<>();
         if (!typeIds.isEmpty()) {
@@ -238,10 +254,14 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
             }
         }
         Map<Long, String> userNameMap = resolveUserNames(userIds);
+        Map<Long, String> ledgerShortNameMap = resolveLedgerShortNames(ledgerIds);
         for (LedgerAccountEntity account : accounts) {
             LedgerAccountTypeEntity type = typeMap.get(account.getAccountTypeId());
             LedgerAccountTypeEntity parentType = typeMap.get(account.getParentTypeId());
             account.setUserName(userNameMap.get(account.getUserId()));
+            if (account.getLedgerId() != null && account.getLedgerId() > SHARED_LEDGER_ID) {
+                account.setLedgerShortName(ledgerShortNameMap.get(account.getLedgerId()));
+            }
             account.setEffectiveIcon(StringUtils.hasText(account.getIcon())
                 ? account.getIcon() : (type != null ? type.getIcon() : null));
             if (type != null) {
@@ -272,6 +292,30 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
                 String displayName = firstNonBlank(appUser.getNickName(), appUser.getPhone());
                 if (displayName != null) {
                     result.put(appUser.getId(), displayName);
+                }
+            }
+        }
+        return result;
+    }
+
+    private Map<Long, String> resolveLedgerShortNames(Set<Long> ledgerIds) {
+        Map<Long, String> result = new HashMap<>();
+        if (ledgerIds == null || ledgerIds.isEmpty() || jdbcTemplate == null) {
+            return result;
+        }
+        String placeholders = String.join(",", java.util.Collections.nCopies(ledgerIds.size(), "?"));
+        Object[] args = ledgerIds.toArray();
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+            "SELECT id, COALESCE(NULLIF(BTRIM(short_name), ''), name) AS short_name "
+                + "FROM ledger_book WHERE id IN (" + placeholders + ")",
+            args);
+        for (Map<String, Object> row : rows) {
+            Object idObj = row.get("id");
+            Object nameObj = row.get("short_name");
+            if (idObj instanceof Number num && nameObj != null) {
+                String shortName = nameObj.toString().strip();
+                if (StringUtils.hasText(shortName)) {
+                    result.put(num.longValue(), shortName);
                 }
             }
         }
@@ -388,15 +432,13 @@ public class LedgerAccountServiceImpl implements LedgerAccountService {
                 case "createdAt" -> query.orderBy(LedgerAccountEntity::getCreatedAt, asc);
                 case "updatedAt" -> query.orderBy(LedgerAccountEntity::getUpdatedAt, asc);
                 case "id" -> query.orderBy(LedgerAccountEntity::getId, asc);
-                default -> query.orderBy(LedgerAccountEntity::getParentTypeId, true)
-                    .orderBy(LedgerAccountEntity::getSortOrder, true);
+                default -> query.orderBy(LedgerAccountEntity::getSortOrder, false);
             }
-            query.orderBy(LedgerAccountEntity::getId, true);
+            query.orderBy(LedgerAccountEntity::getId, false);
             return;
         }
-        query.orderBy(LedgerAccountEntity::getParentTypeId, true)
-            .orderBy(LedgerAccountEntity::getSortOrder, true)
-            .orderBy(LedgerAccountEntity::getId, true);
+        query.orderBy(LedgerAccountEntity::getSortOrder, false)
+            .orderBy(LedgerAccountEntity::getId, false);
     }
 
     private LedgerAccountEntity validateChanges(LedgerAccountForm form, boolean creating) {

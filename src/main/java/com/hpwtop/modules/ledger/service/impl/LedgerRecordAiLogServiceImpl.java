@@ -48,6 +48,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -73,6 +75,8 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
     private final AiModelService aiModelService;
     private final SpaceInfoService spaceInfoService;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -138,6 +142,8 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
         }
 
         entity.setId(null);
+        UserTypeEnum currentUserType = HpwtopSecurityUtil.getCurrentUserType();
+        entity.setUserType(currentUserType != null ? currentUserType.name() : UserTypeEnum.ADMIN.name());
         entity.setUserId(ownerUserId);
         entity.setIsDeleted(false);
         mapper.insertSelective(entity);
@@ -171,15 +177,34 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
             changes.setRecognizedDate(changes.getRecognizedTime().atZoneSameInstant(RECORD_ZONE).toLocalDate());
         }
 
+        changes.setId(null);
         changes.setUserId(admin && form.getUserId() != null && form.getUserId() > 0 ? ownerUserId : null);
 
         LedgerRecordAiLogEntity patch = UpdateEntity.ofNotNull(changes);
         patch.setIncludeInTotal(form.getIncludeInTotal());
+        if (form.getRecognizedAmount() == null && current.getRecognizedAmount() != null) {
+            patch.setRecognizedAmount(null);
+        }
         if (form.getMatchedCategoryId() == null && current.getMatchedCategoryId() != null) {
             patch.setMatchedCategoryId(null);
         }
         if (form.getMatchedAccountId() == null && current.getMatchedAccountId() != null) {
             patch.setMatchedAccountId(null);
+        }
+        if (changes.getRecognizedDate() == null && current.getRecognizedDate() != null) {
+            patch.setRecognizedDate(null);
+        }
+        if (form.getRecognizedTime() == null && current.getRecognizedTime() != null) {
+            patch.setRecognizedTime(null);
+        }
+        if (form.getConfidence() == null && current.getConfidence() != null) {
+            patch.setConfidence(null);
+        }
+        if (form.getCostMs() == null && current.getCostMs() != null) {
+            patch.setCostMs(null);
+        }
+        if (form.getTotalTokens() == null && current.getTotalTokens() != null) {
+            patch.setTotalTokens(null);
         }
         if (form.getRecordId() == null && current.getRecordId() != null) {
             patch.setRecordId(null);
@@ -272,6 +297,8 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
             .replace("{{accounts}}", StringUtils.hasText(accountNames) ? accountNames : "微信支付、支付宝、银行卡、现金");
 
         LedgerRecordAiLogEntity entity = new LedgerRecordAiLogEntity();
+        UserTypeEnum currentUserType = HpwtopSecurityUtil.getCurrentUserType();
+        entity.setUserType(currentUserType != null ? currentUserType.name() : UserTypeEnum.ADMIN.name());
         entity.setUserId(operatorId);
         entity.setLedgerId(ledgerId);
         entity.setImageUrl(imageUrl);
@@ -574,7 +601,10 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
         record.setRecordDate(recordTime.toLocalDate());
         record.setIncludeInTotal(draft.getIncludeInTotal());
         record.setSourceType("ai_ocr");
-        record.setRemark(draft.getRecognizedRemark());
+        String remark = StringUtils.hasText(draft.getRecognizedRemark())
+            ? draft.getRecognizedRemark()
+            : (StringUtils.hasText(draft.getMerchantName()) ? draft.getMerchantName() : "");
+        record.setRemark(remark);
         record.setAttachmentUrls(List.of(draft.getImageUrl()));
         Long recordId = recordService.add(operatorId, record);
 
@@ -701,12 +731,16 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
         }
         Set<Long> categoryIds = new HashSet<>();
         Set<Long> accountIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerRecordAiLogEntity item : records) {
             if (item.getMatchedCategoryId() != null) {
                 categoryIds.add(item.getMatchedCategoryId());
             }
             if (item.getMatchedAccountId() != null) {
                 accountIds.add(item.getMatchedAccountId());
+            }
+            if (item.getLedgerId() != null && item.getLedgerId() > 0) {
+                ledgerIds.add(item.getLedgerId());
             }
         }
         Map<Long, LedgerCategoryEntity> categoryMap = new HashMap<>();
@@ -721,6 +755,7 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
                 accountMap.put(acc.getId(), acc);
             }
         }
+        Map<Long, String> shortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
         for (LedgerRecordAiLogEntity item : records) {
             LedgerCategoryEntity cat = categoryMap.get(item.getMatchedCategoryId());
             if (cat != null) {
@@ -730,6 +765,9 @@ public class LedgerRecordAiLogServiceImpl implements LedgerRecordAiLogService {
             if (acc != null) {
                 item.setMatchedAccountName(acc.getAccountName());
                 item.setMatchedAccountThemeColor(acc.getThemeColor());
+            }
+            if (item.getLedgerId() != null) {
+                item.setLedgerShortName(shortNameMap.get(item.getLedgerId()));
             }
         }
     }

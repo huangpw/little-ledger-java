@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -40,6 +41,7 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
     private final BaseSysUserMapper sysUserMapper;
     private final UserInfoMapper userInfoMapper;
     private final DataScopeHelper dataScopeHelper;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -64,7 +66,10 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
             dataScopeHelper.assertCanAccessUser(operatorId, ownerUserId);
         }
 
-        long ledgerId = entity.getLedgerId() == null ? GLOBAL_LEDGER_ID : entity.getLedgerId();
+        boolean isSystem = Boolean.TRUE.equals(form.getIsSystem()) || ownerUserId == SYSTEM_USER_ID;
+        long ledgerId = isSystem
+            ? GLOBAL_LEDGER_ID
+            : (entity.getLedgerId() == null ? GLOBAL_LEDGER_ID : entity.getLedgerId());
         if (ledgerId < GLOBAL_LEDGER_ID) {
             throw new HpwtopException("账本 ID 无效", 400);
         }
@@ -94,9 +99,20 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
             && (!admin || !dataScopeHelper.isAllDataScope())) {
             throw new HpwtopException("无权设置系统预设账户类型", 403);
         }
-        long effectiveLedgerId = changes.getLedgerId() != null
-            ? changes.getLedgerId()
-            : (current.getLedgerId() == null ? GLOBAL_LEDGER_ID : current.getLedgerId());
+        boolean effectiveIsSystem = changes.getIsSystem() != null
+            ? Boolean.TRUE.equals(changes.getIsSystem())
+            : Boolean.TRUE.equals(current.getIsSystem());
+        boolean isSystemOwner = effectiveIsSystem
+            || current.getUserId() == null
+            || current.getUserId() == SYSTEM_USER_ID;
+        long effectiveLedgerId;
+        if (isSystemOwner) {
+            effectiveLedgerId = GLOBAL_LEDGER_ID;
+            changes.setLedgerId(GLOBAL_LEDGER_ID);
+        } else {
+            effectiveLedgerId = current.getLedgerId() == null ? GLOBAL_LEDGER_ID : current.getLedgerId();
+            changes.setLedgerId(null);
+        }
         if (changes.getTypeCode() != null) {
             validateUniqueTypeCode(current.getUserId(), effectiveLedgerId, changes.getTypeCode(), current.getId());
         }
@@ -179,12 +195,17 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
             return;
         }
         Set<Long> userIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerAccountTypeEntity item : list) {
             if (item.getUserId() != null && item.getUserId() > SYSTEM_USER_ID) {
                 userIds.add(item.getUserId());
             }
+            if (item.getLedgerId() != null && item.getLedgerId() > GLOBAL_LEDGER_ID) {
+                ledgerIds.add(item.getLedgerId());
+            }
         }
         Map<Long, String> userNameMap = resolveUserNames(userIds);
+        Map<Long, String> ledgerShortNameMap = resolveLedgerShortNames(ledgerIds);
         for (LedgerAccountTypeEntity item : list) {
             Long uid = item.getUserId();
             if (uid == null || uid == SYSTEM_USER_ID) {
@@ -192,7 +213,37 @@ public class LedgerAccountTypeServiceImpl implements LedgerAccountTypeService {
             } else {
                 item.setUserName(userNameMap.get(uid));
             }
+            Long lid = item.getLedgerId();
+            if (lid == null || lid == GLOBAL_LEDGER_ID) {
+                item.setLedgerShortName("系统预设");
+            } else {
+                item.setLedgerShortName(ledgerShortNameMap.get(lid));
+            }
         }
+    }
+
+    private Map<Long, String> resolveLedgerShortNames(Set<Long> ledgerIds) {
+        Map<Long, String> result = new HashMap<>();
+        if (ledgerIds == null || ledgerIds.isEmpty() || jdbcTemplate == null) {
+            return result;
+        }
+        String placeholders = String.join(",", java.util.Collections.nCopies(ledgerIds.size(), "?"));
+        Object[] args = ledgerIds.toArray();
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+            "SELECT id, COALESCE(NULLIF(BTRIM(short_name), ''), name) AS short_name "
+                + "FROM ledger_book WHERE id IN (" + placeholders + ")",
+            args);
+        for (Map<String, Object> row : rows) {
+            Object idObj = row.get("id");
+            Object nameObj = row.get("short_name");
+            if (idObj instanceof Number num && nameObj != null) {
+                String shortName = nameObj.toString().strip();
+                if (StringUtils.hasText(shortName)) {
+                    result.put(num.longValue(), shortName);
+                }
+            }
+        }
+        return result;
     }
 
     private Map<Long, String> resolveUserNames(Set<Long> userIds) {

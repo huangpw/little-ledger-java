@@ -17,9 +17,12 @@ import com.hpwtop.modules.ledger.service.LedgerWishLinkParseService;
 import com.hpwtop.modules.ledger.service.LedgerWishService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class LedgerWishController {
     private final LedgerWishService service;
     private final LedgerWishLinkParseService linkParseService;
+    private final JdbcTemplate jdbcTemplate;
 
     @Operation(summary = "新增心愿")
     @PostMapping("/add")
@@ -93,5 +97,41 @@ public class LedgerWishController {
     @PostMapping("/parse-link")
     public R<LedgerWishLinkParseResult> parseLink(@RequestBody LedgerWishLinkParseForm form) {
         return R.ok(linkParseService.parse(HpwtopSecurityUtil.getCurrentUserId(), form));
+    }
+
+    @Operation(summary = "查询文件管理中编码为 wallpaper 的下级所有分类与壁纸图片")
+    @GetMapping("/wallpapers")
+    public R<Map<String, Object>> wallpapers() {
+        HpwtopSecurityUtil.getCurrentUserId();
+        List<Map<String, Object>> categoryRows = jdbcTemplate.queryForList(
+            "WITH RECURSIVE wp_tree AS (" +
+            "  SELECT id, parent_id, name, code, 0 AS depth FROM space_type WHERE lower(coalesce(code, '')) = 'wallpaper'" +
+            "  UNION ALL" +
+            "  SELECT st.id, st.parent_id, st.name, st.code, wt.depth + 1" +
+            "  FROM space_type st JOIN wp_tree wt ON st.parent_id = wt.id" +
+            ") " +
+            "SELECT t.id, t.parent_id AS \"parentId\", t.name, t.code, " +
+            "  (SELECT count(*) FROM space_info si WHERE si.classify_id = t.id AND coalesce(si.url, '') <> '') AS count " +
+            "FROM wp_tree t WHERE t.depth > 0 ORDER BY t.depth ASC, t.id ASC"
+        );
+
+        List<Map<String, Object>> itemRows = jdbcTemplate.queryForList(
+            "WITH RECURSIVE wp_tree AS (" +
+            "  SELECT id, parent_id, name, code, 0 AS depth FROM space_type WHERE lower(coalesce(code, '')) = 'wallpaper'" +
+            "  UNION ALL" +
+            "  SELECT st.id, st.parent_id, st.name, st.code, wt.depth + 1" +
+            "  FROM space_type st JOIN wp_tree wt ON st.parent_id = wt.id" +
+            ") " +
+            "SELECT si.id, si.classify_id AS \"classifyId\", t.name AS \"classifyName\", " +
+            "  coalesce(nullif(si.title, ''), si.name, '') AS title, si.name, si.url, si.type " +
+            "FROM space_info si JOIN wp_tree t ON si.classify_id = t.id " +
+            "WHERE t.depth > 0 AND coalesce(si.url, '') <> '' " +
+            "ORDER BY coalesce(si.order_num, 0) ASC, si.id DESC"
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("categories", categoryRows != null ? categoryRows : new ArrayList<>());
+        result.put("items", itemRows != null ? itemRows : new ArrayList<>());
+        return R.ok(result);
     }
 }

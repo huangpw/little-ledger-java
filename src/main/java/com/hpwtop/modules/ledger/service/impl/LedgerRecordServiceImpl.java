@@ -29,6 +29,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -47,6 +49,8 @@ public class LedgerRecordServiceImpl implements LedgerRecordService {
     private final LedgerAccountMapper accountMapper;
     private final LedgerCategoryMapper categoryMapper;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -241,6 +245,7 @@ public class LedgerRecordServiceImpl implements LedgerRecordService {
         }
         Set<Long> categoryIds = new HashSet<>();
         Set<Long> accountIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerRecordEntity record : records) {
             if (record.getCategoryId() != null) {
                 categoryIds.add(record.getCategoryId());
@@ -251,7 +256,11 @@ public class LedgerRecordServiceImpl implements LedgerRecordService {
             if (record.getAccountId() != null) {
                 accountIds.add(record.getAccountId());
             }
+            if (record.getLedgerId() != null && record.getLedgerId() > 0) {
+                ledgerIds.add(record.getLedgerId());
+            }
         }
+        Map<Long, String> ledgerShortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
 
         Map<Long, LedgerCategoryEntity> categoryMap = new HashMap<>();
         if (!categoryIds.isEmpty()) {
@@ -268,6 +277,9 @@ public class LedgerRecordServiceImpl implements LedgerRecordService {
         }
 
         for (LedgerRecordEntity record : records) {
+            if (record.getLedgerId() != null && record.getLedgerId() > 0) {
+                record.setLedgerShortName(ledgerShortNameMap.get(record.getLedgerId()));
+            }
             LedgerCategoryEntity cat = categoryMap.get(record.getCategoryId());
             LedgerCategoryEntity parentCat = categoryMap.get(record.getParentCategoryId());
             if (cat != null) {

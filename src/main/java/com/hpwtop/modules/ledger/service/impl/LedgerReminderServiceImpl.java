@@ -5,7 +5,9 @@ import com.hpwtop.core.exception.HpwtopException;
 import com.hpwtop.core.request.PageResult;
 import com.hpwtop.core.security.DataScopeHelper;
 import com.hpwtop.core.util.HpwtopSecurityUtil;
+import com.hpwtop.modules.base.mapper.sys.BaseSysUserMapper;
 import com.hpwtop.modules.ledger.mapper.LedgerReminderMapper;
+import com.hpwtop.modules.user.mapper.UserInfoMapper;
 import com.hpwtop.modules.ledger.model.entity.LedgerReminderEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerReminderForm;
 import com.hpwtop.modules.ledger.model.form.LedgerReminderQueryForm;
@@ -17,11 +19,14 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -45,6 +50,12 @@ public class LedgerReminderServiceImpl implements LedgerReminderService {
 
     private final LedgerReminderMapper mapper;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
+    @Autowired(required = false)
+    private BaseSysUserMapper sysUserMapper;
+    @Autowired(required = false)
+    private UserInfoMapper userInfoMapper;
 
     @Override
     @Transactional
@@ -202,12 +213,16 @@ public class LedgerReminderServiceImpl implements LedgerReminderService {
         if (id == null || id <= 0) {
             throw new HpwtopException("记账提醒 ID 无效", 400);
         }
-        return findReminderForAccess(id, operatorId, isAdminUser());
+        LedgerReminderEntity entity = findReminderForAccess(id, operatorId, isAdminUser());
+        populateDetails(List.of(entity));
+        return entity;
     }
 
     @Override
     public List<LedgerReminderEntity> list(Long operatorId, LedgerReminderQueryForm form) {
-        return mapper.selectListByQuery(listQuery(operatorId, form));
+        List<LedgerReminderEntity> records = mapper.selectListByQuery(listQuery(operatorId, form));
+        populateDetails(records);
+        return records;
     }
 
     @Override
@@ -218,7 +233,34 @@ public class LedgerReminderServiceImpl implements LedgerReminderService {
             throw new HpwtopException("页码和每页条数必须大于 0", 400);
         }
         Page<LedgerReminderEntity> result = mapper.paginate(page, size, listQuery(operatorId, form));
+        populateDetails(result.getRecords());
         return PageResult.of(result);
+    }
+
+    private void populateDetails(List<LedgerReminderEntity> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        Set<Long> userIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
+        for (LedgerReminderEntity item : records) {
+            if (item.getUserId() != null && item.getUserId() > 0) {
+                userIds.add(item.getUserId());
+            }
+            if (item.getLedgerId() != null && item.getLedgerId() > 0) {
+                ledgerIds.add(item.getLedgerId());
+            }
+        }
+        Map<Long, String> userNameMap = LedgerBookLookup.resolveUserNames(sysUserMapper, userInfoMapper, userIds);
+        Map<Long, String> shortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
+        for (LedgerReminderEntity item : records) {
+            if (item.getUserId() != null) {
+                item.setUserName(userNameMap.get(item.getUserId()));
+            }
+            if (item.getLedgerId() != null) {
+                item.setLedgerShortName(shortNameMap.get(item.getLedgerId()));
+            }
+        }
     }
 
     private void ensureUniqueUserLedger(Long userId, Long ledgerId, Long excludeId) {

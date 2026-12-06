@@ -20,8 +20,10 @@ import com.hpwtop.modules.ledger.model.entity.LedgerWishEntity;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordQueryForm;
 import com.hpwtop.modules.ledger.model.form.LedgerWishAiRecordRecognizeForm;
+import com.hpwtop.modules.ledger.model.form.LedgerWishForm;
 import com.hpwtop.modules.ledger.model.vo.LedgerWishAiRecordSummary;
 import com.hpwtop.modules.ledger.service.LedgerWishAiRecordService;
+import com.hpwtop.modules.ledger.service.LedgerWishService;
 import com.hpwtop.modules.space.service.SpaceInfoService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -38,6 +40,8 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -55,10 +59,13 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
 
     private final LedgerWishAiRecordMapper mapper;
     private final LedgerWishMapper wishMapper;
+    private final LedgerWishService wishService;
     private final LedgerAiPromptMapper aiPromptMapper;
     private final AiModelService aiModelService;
     private final SpaceInfoService spaceInfoService;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -126,6 +133,8 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
         }
 
         entity.setId(null);
+        UserTypeEnum currentUserType = HpwtopSecurityUtil.getCurrentUserType();
+        entity.setUserType(currentUserType != null ? currentUserType.name() : UserTypeEnum.ADMIN.name());
         entity.setUserId(ownerUserId);
         entity.setIsDeleted(false);
         mapper.insertSelective(entity);
@@ -142,6 +151,9 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
 
         boolean admin = isAdminUser();
         LedgerWishAiRecordEntity current = findRecordForAccess(form.getId(), operatorId, admin);
+        if (Boolean.TRUE.equals(current.getIsAdopted()) || current.getWishId() != null) {
+            throw new HpwtopException("已采纳的 AI 识物记录不能修改，请修改对应的心愿商品", 400);
+        }
         LedgerWishAiRecordEntity changes = validatedChanges(form);
 
         long ownerUserId = (admin && form.getUserId() != null && form.getUserId() > 0)
@@ -156,9 +168,22 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
             changes.setImageCount(Math.max(1, changes.getImageUrls().size()));
         }
 
+        changes.setId(null);
         changes.setUserId(admin && form.getUserId() != null && form.getUserId() > 0 ? ownerUserId : null);
 
         LedgerWishAiRecordEntity patch = UpdateEntity.ofNotNull(changes);
+        if (form.getRecognizedAmount() == null && current.getRecognizedAmount() != null) {
+            patch.setRecognizedAmount(null);
+        }
+        if (form.getConfidence() == null && current.getConfidence() != null) {
+            patch.setConfidence(null);
+        }
+        if (form.getCostMs() == null && current.getCostMs() != null) {
+            patch.setCostMs(null);
+        }
+        if (form.getTotalTokens() == null && current.getTotalTokens() != null) {
+            patch.setTotalTokens(null);
+        }
         if (form.getWishId() == null && current.getWishId() != null) {
             patch.setWishId(null);
         }
@@ -270,23 +295,30 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
             return;
         }
         Set<Long> wishIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerWishAiRecordEntity item : records) {
             if (item.getWishId() != null) {
                 wishIds.add(item.getWishId());
             }
-        }
-        if (wishIds.isEmpty()) {
-            return;
+            if (item.getLedgerId() != null && item.getLedgerId() > 0) {
+                ledgerIds.add(item.getLedgerId());
+            }
         }
         Map<Long, LedgerWishEntity> wishMap = new HashMap<>();
-        for (LedgerWishEntity w : wishMapper.selectListByIds(wishIds)) {
-            wishMap.put(w.getId(), w);
+        if (!wishIds.isEmpty()) {
+            for (LedgerWishEntity w : wishMapper.selectListByIds(wishIds)) {
+                wishMap.put(w.getId(), w);
+            }
         }
+        Map<Long, String> shortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
         for (LedgerWishAiRecordEntity item : records) {
             LedgerWishEntity wish = wishMap.get(item.getWishId());
             if (wish != null) {
                 item.setWishName(wish.getWishName());
                 item.setWishStatus(wish.getStatus());
+            }
+            if (item.getLedgerId() != null) {
+                item.setLedgerShortName(shortNameMap.get(item.getLedgerId()));
             }
         }
     }
@@ -581,6 +613,8 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
             .replace("{{categories}}", DEFAULT_WISH_CATEGORIES);
 
         LedgerWishAiRecordEntity result = new LedgerWishAiRecordEntity();
+        UserTypeEnum currentUserType = HpwtopSecurityUtil.getCurrentUserType();
+        result.setUserType(currentUserType != null ? currentUserType.name() : UserTypeEnum.ADMIN.name());
         result.setUserId(operatorId);
         result.setLedgerId(ledgerId);
         result.setImageUrls(cleanUrls);
@@ -676,15 +710,76 @@ public class LedgerWishAiRecordServiceImpl implements LedgerWishAiRecordService 
         result.setIsDeleted(false);
         if (form.getId() != null && form.getId() > 0) {
             LedgerWishAiRecordEntity existing = findRecordForAccess(form.getId(), operatorId, isAdminUser());
-            result.setId(existing.getId());
-            result.setUserId(existing.getUserId());
-            LedgerWishAiRecordEntity patch = UpdateEntity.ofNotNull(result);
-            mapper.updateByQuery(patch, true, activeRecords().eq(LedgerWishAiRecordEntity::getId, existing.getId()));
+            if (!Boolean.TRUE.equals(existing.getIsAdopted()) && existing.getWishId() == null) {
+                result.setId(existing.getId());
+                result.setUserId(existing.getUserId());
+                LedgerWishAiRecordEntity patch = UpdateEntity.ofNotNull(result);
+                mapper.updateByQuery(patch, true, activeRecords().eq(LedgerWishAiRecordEntity::getId, existing.getId()));
+            } else {
+                result.setId(null);
+                mapper.insertSelective(result);
+            }
         } else {
             result.setId(null);
             mapper.insertSelective(result);
         }
+        populateWishDetails(List.of(result));
         return result;
+    }
+
+    @Override
+    @Transactional
+    public Long adopt(Long operatorId, Long id) {
+        requireUser(operatorId);
+        if (id == null || id <= 0) {
+            throw new HpwtopException("AI 识物记录 ID 无效", 400);
+        }
+        LedgerWishAiRecordEntity draft = findRecordForAccess(id, operatorId, isAdminUser());
+        if (draft.getWishId() != null) {
+            return draft.getWishId();
+        }
+        if (Boolean.TRUE.equals(draft.getIsAdopted())) {
+            throw new HpwtopException("采纳状态异常：缺少关联心愿，请先核对原心愿", 400);
+        }
+        if (!Integer.valueOf(1).equals(draft.getRecognizeStatus())) {
+            throw new HpwtopException("请先完成识别并核对商品信息", 400);
+        }
+        if (!StringUtils.hasText(draft.getRecognizedName())) {
+            throw new HpwtopException("请填写识别商品名称", 400);
+        }
+        if (draft.getRecognizedAmount() == null || draft.getRecognizedAmount().signum() <= 0) {
+            throw new HpwtopException("请填写大于 0 的参考金额", 400);
+        }
+
+        LedgerWishForm wish = new LedgerWishForm();
+        wish.setUserId(draft.getUserId());
+        wish.setLedgerId(draft.getLedgerId());
+        wish.setWishName(truncate(draft.getRecognizedName().strip(), 64));
+        wish.setCoverUrl(draft.getImageUrls() != null && !draft.getImageUrls().isEmpty()
+            ? truncate(draft.getImageUrls().get(0), 500)
+            : "");
+        wish.setSourceType("ai_photo");
+        wish.setCategoryCode(StringUtils.hasText(draft.getRecognizedCategory())
+            ? truncate(draft.getRecognizedCategory().strip(), 32)
+            : "digital_3c");
+        wish.setWishTag(draft.getRecognizedTags() != null && !draft.getRecognizedTags().isEmpty()
+            ? truncate(draft.getRecognizedTags().get(0), 64)
+            : "");
+        wish.setCurrencyCode(StringUtils.hasText(draft.getCurrencyCode()) ? draft.getCurrencyCode() : "CNY");
+        wish.setTargetAmount(draft.getRecognizedAmount());
+        String decl = StringUtils.hasText(draft.getRecognizedRemark())
+            ? draft.getRecognizedRemark()
+            : String.join(" ", java.util.stream.Stream.of(draft.getBrand(), draft.getModelSpec())
+                .filter(StringUtils::hasText).toList());
+        wish.setDeclaration(truncate(decl, 300));
+        wish.setStatus(1);
+        Long wishId = wishService.add(operatorId, wish);
+
+        LedgerWishAiRecordEntity adopted = new LedgerWishAiRecordEntity();
+        adopted.setWishId(wishId);
+        adopted.setIsAdopted(true);
+        mapper.updateByQuery(adopted, true, activeRecords().eq(LedgerWishAiRecordEntity::getId, id));
+        return wishId;
     }
 
     private JSONObject parseAiJsonContent(String content) {

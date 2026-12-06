@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -45,6 +47,8 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
     private final BaseSysUserMapper sysUserMapper;
     private final UserInfoMapper userInfoMapper;
     private final DataScopeHelper dataScopeHelper;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -235,18 +239,29 @@ public class LedgerCategoryServiceImpl implements LedgerCategoryService {
             return;
         }
         Set<Long> userIds = new HashSet<>();
+        Set<Long> ledgerIds = new HashSet<>();
         for (LedgerCategoryEntity item : list) {
             if (item.getUserId() != null && item.getUserId() > SYSTEM_USER_ID) {
                 userIds.add(item.getUserId());
             }
+            if (item.getLedgerId() != null && item.getLedgerId() > GLOBAL_LEDGER_ID) {
+                ledgerIds.add(item.getLedgerId());
+            }
         }
         Map<Long, String> userNameMap = resolveUserNames(userIds);
+        Map<Long, String> ledgerShortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
         for (LedgerCategoryEntity item : list) {
             Long uid = item.getUserId();
             if (uid == null || uid == SYSTEM_USER_ID) {
                 item.setUserName("系统预设");
             } else {
                 item.setUserName(userNameMap.get(uid));
+            }
+            Long lid = item.getLedgerId();
+            if (lid == null || lid == GLOBAL_LEDGER_ID) {
+                item.setLedgerShortName("系统预设");
+            } else {
+                item.setLedgerShortName(ledgerShortNameMap.get(lid));
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.hpwtop.modules.ledger.model.entity;
 
+import com.mybatisflex.annotation.Column;
 import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.KeyType;
 import com.mybatisflex.annotation.Table;
@@ -84,4 +85,8 @@ public class LedgerWishEntity {
     private Long updatedBy;
     /** 最后更新时间。 */
     private OffsetDateTime updatedAt;
+
+    /** 所属账本简称（非持久化字段，按 ledgerId 回填）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
 }

@@ -22,9 +22,12 @@ import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -42,6 +45,8 @@ public class LedgerWishServiceImpl implements LedgerWishService {
     private final LedgerWishMapper mapper;
     private final DataScopeHelper dataScopeHelper;
     private final LedgerWishLinkService wishLinkService;
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
 
     @Override
     @Transactional
@@ -200,7 +205,9 @@ public class LedgerWishServiceImpl implements LedgerWishService {
         if (id == null || id <= 0) {
             throw new HpwtopException("心愿 ID 无效", 400);
         }
-        return findWishForAccess(id, operatorId, isAdminUser());
+        LedgerWishEntity entity = findWishForAccess(id, operatorId, isAdminUser());
+        populateLedgerShortNames(List.of(entity));
+        return entity;
     }
 
     @Override
@@ -216,7 +223,9 @@ public class LedgerWishServiceImpl implements LedgerWishService {
 
     @Override
     public List<LedgerWishEntity> list(Long operatorId, LedgerWishQueryForm form) {
-        return mapper.selectListByQuery(listQuery(operatorId, form, true));
+        List<LedgerWishEntity> records = mapper.selectListByQuery(listQuery(operatorId, form, true));
+        populateLedgerShortNames(records);
+        return records;
     }
 
     @Override
@@ -227,7 +236,26 @@ public class LedgerWishServiceImpl implements LedgerWishService {
             throw new HpwtopException("页码和每页条数必须大于 0", 400);
         }
         Page<LedgerWishEntity> result = mapper.paginate(page, size, listQuery(operatorId, form, true));
+        populateLedgerShortNames(result.getRecords());
         return PageResult.of(result);
+    }
+
+    private void populateLedgerShortNames(List<LedgerWishEntity> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        Set<Long> ledgerIds = new HashSet<>();
+        for (LedgerWishEntity item : records) {
+            if (item.getLedgerId() != null && item.getLedgerId() > 0) {
+                ledgerIds.add(item.getLedgerId());
+            }
+        }
+        Map<Long, String> shortNameMap = LedgerBookLookup.resolveShortNames(jdbcTemplate, ledgerIds);
+        for (LedgerWishEntity item : records) {
+            if (item.getLedgerId() != null) {
+                item.setLedgerShortName(shortNameMap.get(item.getLedgerId()));
+            }
+        }
     }
 
     @Override

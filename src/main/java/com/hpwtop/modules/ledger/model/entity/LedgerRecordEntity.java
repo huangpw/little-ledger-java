@@ -99,4 +99,8 @@ public class LedgerRecordEntity {
     /** 账户实际展示图标（含类型默认图标回退，不持久化）。 */
     @Column(ignore = true)
     private String accountEffectiveIcon;
+
+    /** 所属账本简称（非持久化字段，按 ledgerId 回填）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
 }

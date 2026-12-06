@@ -56,7 +56,7 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
         if (Boolean.TRUE.equals(entity.getIsPrimary())) {
             clearPrimaryForWish(wish.getId(), null);
         }
-        applyCreateDefaults(entity, wish.getUserId(), wish.getId(), 0);
+        applyCreateDefaults(entity, wish.getUserId(), wish.getUserType(), wish.getLedgerId(), wish.getId(), 0);
         mapper.insertSelective(entity);
         return entity.getId();
     }
@@ -78,6 +78,12 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
         LedgerWishLinkEntity changes = validatedChanges(form, false);
         changes.setWishId(wish.getId());
         changes.setUserId(wish.getUserId());
+        if (wish.getLedgerId() != null) {
+            changes.setLedgerId(wish.getLedgerId());
+        }
+        if (StringUtils.hasText(wish.getUserType())) {
+            changes.setUserType(wish.getUserType());
+        }
 
         if (Boolean.TRUE.equals(changes.getIsPrimary())) {
             clearPrimaryForWish(wish.getId(), current.getId());
@@ -152,6 +158,11 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
             return;
         }
 
+        LedgerWishEntity wish = wishMapper.selectOneById(wishId);
+        Long resolvedUserId = (wish != null && wish.getUserId() != null) ? wish.getUserId() : ownerUserId;
+        String resolvedUserType = wish != null ? wish.getUserType() : null;
+        Long resolvedLedgerId = wish != null ? wish.getLedgerId() : null;
+
         List<LedgerWishLinkEntity> existingList = mapper.selectListByQuery(
             activeLinks().eq(LedgerWishLinkEntity::getWishId, wishId));
         Map<Long, LedgerWishLinkEntity> existingMap = new HashMap<>();
@@ -190,7 +201,13 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
                 LedgerWishLinkEntity changes = validatedChanges(itemForm, true);
                 changes.setId(null);
                 changes.setWishId(wishId);
-                changes.setUserId(ownerUserId);
+                changes.setUserId(resolvedUserId);
+                if (resolvedLedgerId != null) {
+                    changes.setLedgerId(resolvedLedgerId);
+                }
+                if (StringUtils.hasText(resolvedUserType)) {
+                    changes.setUserType(resolvedUserType);
+                }
                 changes.setIsPrimary(wantPrimary);
                 if (changes.getSortOrder() == null) {
                     changes.setSortOrder((i + 1) * 10);
@@ -204,7 +221,7 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
             } else {
                 LedgerWishLinkEntity entity = validatedChanges(itemForm, true);
                 entity.setIsPrimary(wantPrimary);
-                applyCreateDefaults(entity, ownerUserId, wishId, (i + 1) * 10);
+                applyCreateDefaults(entity, resolvedUserId, resolvedUserType, resolvedLedgerId, wishId, (i + 1) * 10);
                 mapper.insertSelective(entity);
             }
         }
@@ -228,6 +245,8 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
     private void applyCreateDefaults(
         LedgerWishLinkEntity entity,
         Long ownerUserId,
+        String ownerUserType,
+        Long ledgerId,
         Long wishId,
         int defaultSortOrder
     ) {
@@ -269,6 +288,12 @@ public class LedgerWishLinkServiceImpl implements LedgerWishLinkService {
         }
         entity.setId(null);
         entity.setUserId(ownerUserId);
+        if (StringUtils.hasText(ownerUserType)) {
+            entity.setUserType(ownerUserType);
+        }
+        if (ledgerId != null) {
+            entity.setLedgerId(ledgerId);
+        }
         entity.setWishId(wishId);
         entity.setIsDeleted(false);
     }

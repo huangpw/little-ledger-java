@@ -84,6 +84,10 @@ public class LedgerAccountTypeEntity {
     @Column(ignore = true)
     private String userName;
 
+    /** 所属账本简称（非持久化字段，按 ledgerId 回填）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
+
     /** 子节点列表（仅用于返回树形结构，不持久化）。 */
     @Column(ignore = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)

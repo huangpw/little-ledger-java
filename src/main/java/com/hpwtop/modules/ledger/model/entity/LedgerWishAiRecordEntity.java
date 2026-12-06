@@ -87,4 +87,8 @@ public class LedgerWishAiRecordEntity {
     /** 关联心愿状态（1=想要，2=对比中，3=进行中，4=已存满，5=已圆梦，6=已取消）。 */
     @Column(ignore = true)
     private Integer wishStatus;
+
+    /** 所属账本简称（非持久化字段，按 ledgerId 回填）。 */
+    @Column(ignore = true)
+    private String ledgerShortName;
 }
