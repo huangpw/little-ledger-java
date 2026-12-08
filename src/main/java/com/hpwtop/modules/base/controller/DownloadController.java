@@ -1,4 +1,4 @@
-package com.hpwtop;
+package com.hpwtop.modules.base.controller;
 
 import cn.hutool.core.util.StrUtil;
 import com.hpwtop.core.config.AppReleaseProperties;

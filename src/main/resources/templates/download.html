@@ -4,8 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title th:text="${appName} + ' · 全平台官方下载中心'">拾账记 · 全平台官方下载中心</title>
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" href="/download/logo.png?v=20261208b" />
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico?v=20261208b" />
+    <link rel="apple-touch-icon" href="/download/logo.png?v=20261208b" />
     <style>
+        [v-cloak] { display: none; }
+
         :root {
             --bg: #07110d;
             --bg-elevated: rgba(14, 28, 22, 0.72);
@@ -39,7 +43,6 @@
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
-
         html { scroll-behavior: smooth; }
 
         body {
@@ -52,7 +55,6 @@
             transition: background 0.35s ease, color 0.35s ease;
         }
 
-        /* 动态呼吸流光背景 */
         .ambient-bg {
             position: fixed;
             inset: 0;
@@ -114,7 +116,6 @@
             100% { transform: translate(-25px, 32px) scale(0.95); }
         }
 
-        /* 顶部导航 */
         .nav {
             position: sticky;
             top: 0;
@@ -170,18 +171,31 @@
         .nav-links {
             display: flex;
             align-items: center;
-            gap: 24px;
+            gap: 10px;
         }
 
         .nav-links a {
             color: var(--text-muted);
             text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            transition: color 0.2s;
+            font-size: 13.5px;
+            font-weight: 600;
+            padding: 7px 16px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            transition: all 0.22s ease;
         }
 
-        .nav-links a:hover { color: var(--primary); }
+        .nav-links a:hover {
+            color: var(--primary);
+            background: rgba(16, 185, 129, 0.10);
+        }
+
+        .nav-links a.active {
+            color: #fff;
+            background: linear-gradient(135deg, #10b981, #006a42);
+            border-color: transparent;
+            box-shadow: 0 6px 16px var(--primary-glow);
+        }
 
         .theme-btn {
             border: 1px solid var(--border);
@@ -201,7 +215,6 @@
             border-color: var(--primary);
         }
 
-        /* 主容器 */
         main {
             position: relative;
             z-index: 1;
@@ -210,7 +223,6 @@
             padding: 48px 24px 88px;
         }
 
-        /* Hero 区 */
         .hero {
             display: grid;
             grid-template-columns: 1.08fr 0.92fr;
@@ -358,7 +370,6 @@
             gap: 6px;
         }
 
-        /* 3D 视差产品预览卡片 */
         .preview-stage {
             perspective: 1100px;
             animation: fadeUp 0.8s 0.2s ease both;
@@ -461,8 +472,7 @@
             background: linear-gradient(90deg, #10b981, #38bdf8);
         }
 
-        /* 分节标题 */
-        .section { padding: 56px 0 18px; }
+        .section { padding: 56px 0 18px; scroll-margin-top: 84px; }
         .section-head {
             text-align: center;
             margin-bottom: 36px;
@@ -479,7 +489,6 @@
             font-size: 15px;
         }
 
-        /* 平台筛选标签 */
         .platform-tabs {
             display: flex;
             justify-content: center;
@@ -507,7 +516,6 @@
             box-shadow: 0 8px 20px var(--primary-glow);
         }
 
-        /* 下载卡片网格 */
         .platform-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -620,15 +628,20 @@
             box-shadow: 0 10px 24px var(--primary-glow);
         }
 
-        /* 特性网格 */
         .feature-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-auto-rows: 1fr;
             gap: 18px;
         }
 
         .feature-card {
-            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            aspect-ratio: 1 / 0.92;
+            min-height: 228px;
+            padding: 24px 22px;
             border-radius: 18px;
             background: var(--bg-card);
             border: 1px solid var(--border);
@@ -641,20 +654,20 @@
         }
 
         .feature-icon {
-            width: 40px;
-            height: 40px;
+            width: 42px;
+            height: 42px;
             border-radius: 12px;
             display: grid;
             place-items: center;
             background: rgba(16, 185, 129, 0.14);
             color: var(--primary);
-            margin-bottom: 14px;
+            margin-bottom: 16px;
+            flex-shrink: 0;
         }
 
-        .feature-card h4 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-        .feature-card p { font-size: 13px; color: var(--text-muted); }
+        .feature-card h4 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+        .feature-card p { font-size: 13px; color: var(--text-muted); line-height: 1.7; }
 
-        /* 更新日志时间轴 */
         .changelog-box {
             max-width: 780px;
             margin: 0 auto;
@@ -709,7 +722,6 @@
             border-top: 1px solid var(--border);
         }
 
-        /* 滚动显现动画 */
         .reveal {
             opacity: 0;
             transform: translateY(24px);
@@ -726,7 +738,6 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        /* 下载提示 Toast */
         .toast {
             position: fixed;
             left: 50%;
@@ -753,335 +764,255 @@
         @media (max-width: 900px) {
             .hero { grid-template-columns: 1fr; padding-top: 12px; }
             .nav-links { display: none; }
+            .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 540px) {
+            .feature-grid { grid-template-columns: 1fr; }
+            .feature-card { aspect-ratio: auto; min-height: 0; }
         }
     </style>
+    <script src="/js/vue2.min.js"></script>
+    <script>
+        if (!window.Vue) {
+            document.write('<script src="https://cdn.staticfile.net/vue/2.7.16/vue.min.js"><\/script>');
+        }
+    </script>
 </head>
 <body>
-    <div class="ambient-bg">
-        <div class="ambient-grid"></div>
-        <div class="orb orb-1"></div>
-        <div class="orb orb-2"></div>
-        <div class="orb orb-3"></div>
+    <div id="app" v-cloak>
+        <div class="ambient-bg">
+            <div class="ambient-grid"></div>
+            <div class="orb orb-1"></div>
+            <div class="orb orb-2"></div>
+            <div class="orb orb-3"></div>
+        </div>
+
+        <header class="nav">
+            <div class="nav-inner">
+                <a href="/download" class="brand">
+                    <span class="brand-mark">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                            <path d="M9 8h6M9 12h4"></path>
+                        </svg>
+                    </span>
+                    <span>{{ appName }}</span>
+                    <span class="ver-pill">v{{ version }}</span>
+                </a>
+
+                <nav class="nav-links" aria-label="主导航">
+                    <a href="#downloads" :class="{ active: activeNav === 'downloads' }" @click="setActiveNav('downloads')">全平台下载</a>
+                    <a href="#features" :class="{ active: activeNav === 'features' }" @click="setActiveNav('features')">核心亮点</a>
+                    <a href="#changelog" :class="{ active: activeNav === 'changelog' }" @click="setActiveNav('changelog')">更新日志</a>
+                </nav>
+
+                <button type="button" class="theme-btn" title="切换浅色/深色主题" aria-label="切换主题" @click="toggleTheme">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <main>
+            <section class="hero">
+                <div>
+                    <div class="hero-badge">
+                        <span class="pulse-dot"></span>
+                        <span>最新版本 v{{ version }} · 发布于 {{ releaseDate }}</span>
+                    </div>
+                    <h1>
+                        用 <span class="gradient-text">{{ appName }}</span><br />
+                        把每一笔收支与心愿装进多端应用
+                    </h1>
+                    <p class="hero-sub">{{ slogan }}</p>
+
+                    <div class="hero-actions">
+                        <a
+                            :href="primaryDownloadUrl"
+                            class="btn-primary"
+                            @click="handleDownloadClick(recommendedPlatform && recommendedPlatform.name)"
+                        >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>{{ primaryDownloadLabel }}</span>
+                        </a>
+                        <a href="#downloads" class="btn-ghost">查看全部平台（Win / Mac / iOS / 安卓）</a>
+                    </div>
+
+                    <div class="hero-meta">
+                        <span>✓ Tauri 2 轻量原生桌面</span>
+                        <span>✓ 四端数据实时云同步</span>
+                        <span>✓ 启动自动检查新版本</span>
+                    </div>
+                </div>
+
+                <div class="preview-stage">
+                    <div
+                        class="mockup-window"
+                        :style="{ transform: tiltTransform }"
+                        @mousemove="onTiltMove"
+                        @mouseleave="onTiltLeave"
+                    >
+                        <div class="mockup-bar">
+                            <div class="dots"><i></i><i></i><i></i></div>
+                            <div class="mockup-title">{{ appName }} Desktop · v{{ version }}</div>
+                            <span class="ver-pill">在线同步</span>
+                        </div>
+                        <div class="kpi-grid">
+                            <div class="kpi-box">
+                                <div class="kpi-label">本月净结余</div>
+                                <div class="kpi-val green">+¥8,640.50</div>
+                            </div>
+                            <div class="kpi-box">
+                                <div class="kpi-label">心愿金库进度</div>
+                                <div class="kpi-val">76.4%</div>
+                            </div>
+                        </div>
+                        <div class="chart-bars">
+                            <div
+                                v-for="(bar, idx) in chartBars"
+                                :key="idx"
+                                class="chart-bar"
+                                :style="{ height: bar.height, animationDelay: bar.delay }"
+                            ></div>
+                        </div>
+                        <div class="wish-strip">
+                            <div>
+                                <strong>富士微单相机 X100VI</strong>
+                                <div style="font-size: 12px; color: var(--text-muted)">AI 比价已同步 · 距圆梦仅差 ¥2,300</div>
+                            </div>
+                            <div class="wish-bar-wrap"><div class="wish-bar-fill"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="downloads" class="section reveal">
+                <div class="section-head">
+                    <h2>全平台客户端下载</h2>
+                    <p>覆盖 Windows、macOS、iOS 与 Android，同一账号无缝同步个人与家庭账本</p>
+                </div>
+
+                <div class="platform-tabs">
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.key"
+                        type="button"
+                        class="tab-btn"
+                        :class="{ active: activeFilter === tab.key }"
+                        @click="setFilter(tab.key)"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </div>
+
+                <div class="platform-grid">
+                    <article
+                        v-for="pkg in filteredPlatforms"
+                        :key="pkg.key"
+                        class="card platform-card"
+                        :class="{ 'is-detected': recommendedPlatform && pkg.key === recommendedPlatform.key }"
+                        @mousemove="onCardMouseMove"
+                    >
+                        <div class="card-top">
+                            <div class="os-icon">
+                                <svg v-if="isApplePlatform(pkg.key)" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.7-.11 1.85-1.02 2.97 1.07.08 2.17-.54 2.84-1.34z"/>
+                                </svg>
+                                <svg v-else-if="isWindowsPlatform(pkg.key)" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M3 5.55 10.35 4.5v7.1H3V5.55zm8.2-1.18L21 3v8.6h-9.8V4.37zM3 12.4h7.35v7.1L3 18.45V12.4zm8.2 0H21V21l-9.8-1.37V12.4z"/>
+                                </svg>
+                                <svg v-else-if="isAndroidPlatform(pkg.key)" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M17.6 9.48l1.84-3.18a.5.5 0 0 0-.87-.5l-1.87 3.23A11.43 11.43 0 0 0 12 8c-1.7 0-3.3.37-4.7 1.03L5.43 5.8a.5.5 0 1 0-.87.5l1.84 3.18C3.85 11.02 2.2 13.72 2 17h20c-.2-3.28-1.85-5.98-4.4-7.52zM7.5 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
+                                </svg>
+                            </div>
+                            <span class="tag" :class="{ mobile: isMobilePlatform(pkg.key) }">
+                                {{ getPlatformBadgeText(pkg) }}
+                            </span>
+                        </div>
+
+                        <h3>{{ pkg.name }}</h3>
+                        <p class="card-desc">{{ pkg.desc }}</p>
+
+                        <div class="card-specs">
+                            <span>格式：{{ pkg.format }}</span>
+                            <span>大小：{{ pkg.size }}</span>
+                        </div>
+
+                        <a class="dl-btn" :href="pkg.url" @click="handleDownloadClick(pkg.name)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>立即下载</span>
+                        </a>
+                    </article>
+                </div>
+            </section>
+
+            <section id="features" class="section reveal">
+                <div class="section-head">
+                    <h2>为什么选择桌面与移动端客户端</h2>
+                    <p>原生流畅体验 + AI 智能助手，让日常记账变成一件轻松愉悦的事</p>
+                </div>
+                <div class="feature-grid">
+                    <div v-for="(feat, idx) in features" :key="idx" class="feature-card">
+                        <div class="feature-icon">{{ feat.icon }}</div>
+                        <h4>{{ feat.title }}</h4>
+                        <p>{{ feat.desc }}</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="changelog" class="section reveal">
+                <div class="section-head">
+                    <h2>更新日志</h2>
+                    <p>持续迭代，每一次升级都带来更顺手的记账体验</p>
+                </div>
+                <div class="changelog-box">
+                    <div class="changelog-head">
+                        <div>
+                            <strong style="font-size: 18px">Version {{ version }}</strong>
+                            <span class="ver-pill" style="margin-left: 8px">Latest</span>
+                        </div>
+                        <span style="font-size: 13px; color: var(--text-muted)">发布日期：{{ releaseDate }}</span>
+                    </div>
+                    <ul class="changelog-list">
+                        <li v-for="(note, idx) in notes" :key="idx">
+                            <span class="changelog-dot"></span>
+                            <span>{{ note }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>© 2026 {{ appName }} · 全平台客户端下载中心 · 版本检查接口：{{ latestApiUrl }}</p>
+        </footer>
+
+        <div class="toast" :class="{ show: toastVisible }">{{ toastMsg }}</div>
     </div>
 
-    <header class="nav">
-        <div class="nav-inner">
-            <a href="/download" class="brand">
-                <span class="brand-mark">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                        <path d="M9 8h6M9 12h4"></path>
-                    </svg>
-                </span>
-                <span th:text="${appName}">拾账记</span>
-                <span class="ver-pill" th:text="'v' + ${version}">v8.0.0</span>
-            </a>
-
-            <nav class="nav-links">
-                <a href="#downloads">全平台下载</a>
-                <a href="#features">核心亮点</a>
-                <a href="#changelog">更新日志</a>
-            </nav>
-
-            <button id="themeToggle" class="theme-btn" title="切换浅色/深色主题" aria-label="切换主题">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="4"></circle>
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-                </svg>
-            </button>
-        </div>
-    </header>
-
-    <main>
-        <!-- Hero -->
-        <section class="hero">
-            <div>
-                <div class="hero-badge">
-                    <span class="pulse-dot"></span>
-                    <span th:text="'最新版本 v' + ${version} + ' · 发布于 ' + ${releaseDate}">最新版本 v8.0.0</span>
-                </div>
-                <h1>
-                    用 <span class="gradient-text" th:text="${appName}">拾账记</span><br />
-                    把每一笔收支与心愿装进多端
-                </h1>
-                <p class="hero-sub" th:text="${slogan}">
-                    轻盈、智能、可信赖的新一代多端记账与心愿管理桌面应用
-                </p>
-
-                <div class="hero-actions">
-                    <a id="primaryDownloadBtn" href="#downloads" class="btn-primary">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                        </svg>
-                        <span id="primaryDownloadLabel">下载当前设备推荐版本</span>
-                    </a>
-                    <a href="#downloads" class="btn-ghost">查看全部平台（Win / Mac / iOS / 安卓）</a>
-                </div>
-
-                <div class="hero-meta">
-                    <span>✓ Tauri 2 轻量原生桌面</span>
-                    <span>✓ 四端数据实时云同步</span>
-                    <span>✓ 启动自动检查新版本</span>
-                </div>
-            </div>
-
-            <!-- 3D 视差产品预览 -->
-            <div class="preview-stage">
-                <div id="tiltCard" class="mockup-window">
-                    <div class="mockup-bar">
-                        <div class="dots"><i></i><i></i><i></i></div>
-                        <div class="mockup-title" th:text="${appName} + ' Desktop · v' + ${version}">拾账记 Desktop · v8.0.0</div>
-                        <span class="ver-pill">在线同步</span>
-                    </div>
-                    <div class="kpi-grid">
-                        <div class="kpi-box">
-                            <div class="kpi-label">本月净结余</div>
-                            <div class="kpi-val green">+¥8,640.50</div>
-                        </div>
-                        <div class="kpi-box">
-                            <div class="kpi-label">心愿金库进度</div>
-                            <div class="kpi-val">76.4%</div>
-                        </div>
-                    </div>
-                    <div class="chart-bars">
-                        <div class="chart-bar" style="height: 46%; animation-delay: 0.08s"></div>
-                        <div class="chart-bar" style="height: 68%; animation-delay: 0.16s"></div>
-                        <div class="chart-bar" style="height: 54%; animation-delay: 0.24s"></div>
-                        <div class="chart-bar" style="height: 86%; animation-delay: 0.32s"></div>
-                        <div class="chart-bar" style="height: 72%; animation-delay: 0.4s"></div>
-                        <div class="chart-bar" style="height: 94%; animation-delay: 0.48s"></div>
-                    </div>
-                    <div class="wish-strip">
-                        <div>
-                            <strong>富士微单相机 X100VI</strong>
-                            <div style="font-size: 12px; color: var(--text-muted)">AI 比价已同步 · 距圆梦仅差 ¥2,300</div>
-                        </div>
-                        <div class="wish-bar-wrap"><div class="wish-bar-fill"></div></div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 全平台下载矩阵 -->
-        <section id="downloads" class="section reveal">
-            <div class="section-head">
-                <h2>全平台客户端下载</h2>
-                <p>覆盖 Windows、macOS、iOS 与 Android，同一账号无缝同步个人与家庭账本</p>
-            </div>
-
-            <div class="platform-tabs">
-                <button class="tab-btn active" data-filter="all">全部平台</button>
-                <button class="tab-btn" data-filter="desktop">桌面端（Win / Mac）</button>
-                <button class="tab-btn" data-filter="mobile">移动端（iOS / 安卓）</button>
-            </div>
-
-            <div class="platform-grid">
-                <article
-                    class="card platform-card"
-                    th:each="pkg : ${platforms}"
-                    th:attr="data-key=${pkg.key},data-group=${pkg.key == 'ios' || pkg.key == 'android' ? 'mobile' : 'desktop'},data-url=${pkg.url},data-name=${pkg.name}"
-                >
-                    <div class="card-top">
-                        <div class="os-icon">
-                            <!-- macOS / iOS Apple icon -->
-                            <svg th:if="${#strings.startsWith(pkg.key, 'mac') or pkg.key == 'ios'}" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.7-.11 1.85-1.02 2.97 1.07.08 2.17-.54 2.84-1.34z"/>
-                            </svg>
-                            <!-- Windows icon -->
-                            <svg th:if="${#strings.startsWith(pkg.key, 'win')}" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M3 5.55 10.35 4.5v7.1H3V5.55zm8.2-1.18L21 3v8.6h-9.8V4.37zM3 12.4h7.35v7.1L3 18.45V12.4zm8.2 0H21V21l-9.8-1.37V12.4z"/>
-                            </svg>
-                            <!-- Android icon -->
-                            <svg th:if="${pkg.key == 'android'}" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M17.6 9.48l1.84-3.18a.5.5 0 0 0-.87-.5l-1.87 3.23A11.43 11.43 0 0 0 12 8c-1.7 0-3.3.37-4.7 1.03L5.43 5.8a.5.5 0 1 0-.87.5l1.84 3.18C3.85 11.02 2.2 13.72 2 17h20c-.2-3.28-1.85-5.98-4.4-7.52zM7.5 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
-                            </svg>
-                        </div>
-                        <span
-                            class="tag"
-                            th:classappend="${pkg.key == 'ios' || pkg.key == 'android'} ? ' mobile' : ''"
-                            th:text="${pkg.badge == 'recommended'} ? '推荐下载' : (${pkg.key == 'ios' || pkg.key == 'android'} ? '移动端' : '桌面端')"
-                        >桌面端</span>
-                    </div>
-
-                    <h3 th:text="${pkg.name}">macOS (Apple Silicon)</h3>
-                    <p class="card-desc" th:text="${pkg.desc}">适用于 M1 / M2 / M3 / M4 芯片 Mac</p>
-
-                    <div class="card-specs">
-                        <span th:text="'格式：' + ${pkg.format}">格式：.dmg</span>
-                        <span th:text="'大小：' + ${pkg.size}">大小：18.6 MB</span>
-                    </div>
-
-                    <a class="dl-btn" th:href="${pkg.url}" th:attr="data-dl-name=${pkg.name}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                        </svg>
-                        <span>立即下载</span>
-                    </a>
-                </article>
-            </div>
-        </section>
-
-        <!-- 核心亮点 -->
-        <section id="features" class="section reveal">
-            <div class="section-head">
-                <h2>为什么选择桌面与移动端客户端</h2>
-                <p>原生流畅体验 + AI 智能助手，让日常记账变成一件轻松愉悦的事</p>
-            </div>
-            <div class="feature-grid">
-                <div class="feature-card">
-                    <div class="feature-icon">✦</div>
-                    <h4>AI 识图记账 & 链接解析</h4>
-                    <p>拍小票自动识别金额分类，粘贴电商商品链接一键解析封面与多平台比价。</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">◈</div>
-                    <h4>个人 / 家庭多账本协同</h4>
-                    <p>个人账本私密独立，家庭账本支持成员审批与角色权限管理，净资产实时汇总。</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">⚡</div>
-                    <h4>Tauri 2 极速轻量原生</h4>
-                    <p>安装包不到 20MB、内存占用极低，原生跟随系统浅色/深色外观与无边框标题栏。</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">↻</div>
-                    <h4>自动检查新版本升级</h4>
-                    <p>客户端启动自动比对最新版本，支持弹窗展示更新日志并一键直达下载中心。</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- 更新日志 -->
-        <section id="changelog" class="section reveal">
-            <div class="section-head">
-                <h2>更新日志</h2>
-                <p>持续迭代，每一次升级都带来更顺手的记账体验</p>
-            </div>
-            <div class="changelog-box">
-                <div class="changelog-head">
-                    <div>
-                        <strong style="font-size: 18px" th:text="'Version ' + ${version}">Version 8.0.0</strong>
-                        <span class="ver-pill" style="margin-left: 8px">Latest</span>
-                    </div>
-                    <span style="font-size: 13px; color: var(--text-muted)" th:text="'发布日期：' + ${releaseDate}">发布日期：2026-12-05</span>
-                </div>
-                <ul class="changelog-list">
-                    <li th:each="note : ${notes}">
-                        <span class="changelog-dot"></span>
-                        <span th:text="${note}">更新说明</span>
-                    </li>
-                </ul>
-            </div>
-        </section>
-    </main>
-
-    <footer>
-        <p th:text="'© 2026 ' + ${appName} + ' · 全平台客户端下载中心 · 版本检查接口：' + ${latestApiUrl}">© 2026 拾账记</p>
-    </footer>
-
-    <div id="toast" class="toast"></div>
-
-    <script>
-        (function () {
-            // 1. 浅色/深色主题切换（默认跟随系统）
-            const root = document.documentElement;
-            const saved = localStorage.getItem('ll-download-theme');
-            if (saved) {
-                root.setAttribute('data-theme', saved);
-            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-                root.setAttribute('data-theme', 'light');
-            }
-            document.getElementById('themeToggle').addEventListener('click', function () {
-                const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-                root.setAttribute('data-theme', next);
-                localStorage.setItem('ll-download-theme', next);
-            });
-
-            // 2. 自动识别访问者操作系统并高亮对应下载卡片
-            const ua = navigator.userAgent || '';
-            let detectedKey = 'macos-arm64';
-            if (/iPhone|iPad|iPod/i.test(ua)) detectedKey = 'ios';
-            else if (/Android/i.test(ua)) detectedKey = 'android';
-            else if (/Windows/i.test(ua)) detectedKey = 'windows-x64';
-            else if (/Macintosh|Mac OS/i.test(ua)) detectedKey = 'macos-arm64';
-
-            const cards = Array.from(document.querySelectorAll('.platform-card'));
-            const matched = cards.find(c => c.dataset.key === detectedKey) || cards[0];
-            if (matched) {
-                matched.classList.add('is-detected');
-                const primaryBtn = document.getElementById('primaryDownloadBtn');
-                const primaryLabel = document.getElementById('primaryDownloadLabel');
-                primaryBtn.href = matched.dataset.url || '#downloads';
-                primaryLabel.textContent = '立即下载 ' + (matched.dataset.name || '推荐版本');
-            }
-
-            // 3. 平台分类筛选 Tab
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.addEventListener('click', function () {
-                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-                    this.classList.add('active');
-                    const filter = this.dataset.filter;
-                    cards.forEach(c => {
-                        c.style.display = (filter === 'all' || c.dataset.group === filter) ? '' : 'none';
-                    });
-                });
-            });
-
-            // 4. 卡片鼠标跟随光斑
-            cards.forEach(card => {
-                card.addEventListener('mousemove', function (e) {
-                    const rect = card.getBoundingClientRect();
-                    card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
-                    card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
-                });
-            });
-
-            // 5. Hero 3D 视差卡片
-            const tiltCard = document.getElementById('tiltCard');
-            if (tiltCard) {
-                tiltCard.addEventListener('mousemove', function (e) {
-                    const r = tiltCard.getBoundingClientRect();
-                    const x = (e.clientX - r.left) / r.width - 0.5;
-                    const y = (e.clientY - r.top) / r.height - 0.5;
-                    tiltCard.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 10}deg)`;
-                });
-                tiltCard.addEventListener('mouseleave', function () {
-                    tiltCard.style.transform = 'rotateY(0deg) rotateX(0deg)';
-                });
-            }
-
-            // 6. 滚动显现动画
-            const observer = new IntersectionObserver(entries => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('is-visible');
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.12 });
-            document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
-
-            // 7. 下载按钮点击 Toast 反馈
-            const toast = document.getElementById('toast');
-            let toastTimer = null;
-            function showToast(msg) {
-                toast.textContent = msg;
-                toast.classList.add('show');
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
-            }
-            document.querySelectorAll('.dl-btn, #primaryDownloadBtn').forEach(a => {
-                a.addEventListener('click', function () {
-                    const name = this.dataset.dlName || document.getElementById('primaryDownloadLabel').textContent;
-                    showToast('正在准备下载：' + name);
-                });
-            });
-        })();
+    <script th:inline="javascript">
+        window.__DOWNLOAD_INITIAL_DATA__ = {
+            appName: /*[[${appName}]]*/ '拾账记',
+            slogan: /*[[${slogan}]]*/ '轻盈、智能、可信赖的新一代多端记账与心愿管理桌面应用',
+            version: /*[[${version}]]*/ '1.0.1',
+            releaseDate: /*[[${releaseDate}]]*/ '2026-12-05',
+            notes: /*[[${notes}]]*/ [],
+            platforms: /*[[${platforms}]]*/ [],
+            latestApiUrl: /*[[${latestApiUrl}]]*/ '/download/latest'
+        };
     </script>
+    <script src="/js/download.js"></script>
 </body>
 </html>
