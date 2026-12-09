@@ -90,6 +90,10 @@ spring:
         driver-class-name: com.mysql.cj.jdbc.Driver
 ```
 
+### 接口地址
+- WEB: [http://localhost:8001/swagger-ui/index.html?urls.primaryName=admin](http://localhost:8001/swagger-ui/index.html?urls.primaryName=admin)
+- APP: [http://localhost:8001/swagger-ui/index.html?urls.primaryName=app](http://localhost:8001/swagger-ui/index.html?urls.primaryName=app)
+
 ### 启动
 
 注：项目使用到了[Mybatis-Flex 的Apt功能](https://mybatis-flex.com/zh/others/apt.html)，如果启动报错，请先执行`mvn compile`编译

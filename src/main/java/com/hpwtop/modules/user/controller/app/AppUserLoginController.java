@@ -13,6 +13,7 @@ import com.hpwtop.modules.user.controller.app.params.SmsCodeParam;
 import com.hpwtop.modules.user.service.UserLoginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -69,17 +70,17 @@ public class AppUserLoginController {
     }
 
     /**
-     * 手机号登录
+     * 手机号短信验证码登录
      */
     @TokenIgnore
-    @Operation(summary = "手机号登录")
+    @Operation(summary = "手机号短信验证码登录")
     @PostMapping("/phone")
     public R phone(
         @RequestBody LoginParam param) {
         String phone = param.getPhone();
         String smsCode = param.getSmsCode();
-        HpwtopPreconditions.checkEmpty(phone);
-        HpwtopPreconditions.checkEmpty(smsCode);
+        HpwtopPreconditions.checkEmpty(phone, "请输入手机号");
+        HpwtopPreconditions.checkEmpty(smsCode, "请输入短信验证码");
         return R.ok(userLoginService.phoneVerifyCode(phone, smsCode));
     }
 
@@ -136,10 +137,10 @@ public class AppUserLoginController {
     }
 
     /**
-     * 验证码
+     * 发送短信验证码
      */
     @TokenIgnore
-    @Operation(summary = "验证码")
+    @Operation(summary = "发送短信验证码")
     @PostMapping("/smsCode")
     public R smsCode(
         @RequestBody SmsCodeParam param) {
@@ -147,11 +148,8 @@ public class AppUserLoginController {
         String captchaId = param.getCaptchaId();
         String code = param.getCode();
 
-        HpwtopPreconditions.checkEmpty(phone);
-        HpwtopPreconditions.checkEmpty(captchaId);
-        HpwtopPreconditions.checkEmpty(code);
-        userLoginService.smsCode(phone, captchaId, code);
-        return R.ok();
+        HpwtopPreconditions.checkEmpty(phone, "请输入手机号");
+        return R.ok(userLoginService.smsCode(phone, captchaId, code));
     }
 
     /**
@@ -172,11 +170,83 @@ public class AppUserLoginController {
     @PostMapping("/password")
     public R password(
         @RequestBody LoginParam param) {
-        String phone = param.getPhone();
+        String account = param.getPhone() != null && !param.getPhone().isBlank()
+            ? param.getPhone()
+            : param.getAccount();
         String password = param.getPassword();
 
-        HpwtopPreconditions.checkEmpty(phone);
-        HpwtopPreconditions.checkEmpty(password);
-        return R.ok(userLoginService.password(phone, password));
+        HpwtopPreconditions.checkEmpty(account, "请输入账号");
+        HpwtopPreconditions.checkEmpty(password, "请输入登录密码");
+        return R.ok(userLoginService.password(account, password));
+    }
+
+    /**
+     * 退出登录（撤销当前永久 token）
+     */
+    @Operation(summary = "退出登录")
+    @PostMapping("/logout")
+    public R logout(HttpServletRequest request) {
+        String authToken = request.getHeader("Authorization");
+        userLoginService.logout(authToken);
+        return R.ok();
+    }
+
+    /**
+     * 发送注册短信验证码
+     */
+    @TokenIgnore
+    @Operation(summary = "发送注册短信验证码")
+    @PostMapping("/registerSmsCode")
+    public R registerSmsCode(@RequestBody SmsCodeParam param) {
+        String phone = param == null ? null : param.getPhone();
+        HpwtopPreconditions.checkEmpty(phone, "请输入手机号");
+        return R.ok(userLoginService.sendRegisterSmsCode(phone));
+    }
+
+    /**
+     * 移动端用户注册（注册成功直接签发永久 token）
+     */
+    @TokenIgnore
+    @Operation(summary = "移动端用户注册")
+    @PostMapping("/register")
+    public R register(@RequestBody com.hpwtop.modules.base.dto.sys.BaseSysRegisterDto dto) {
+        return R.ok(userLoginService.register(dto));
+    }
+
+    /**
+     * 发送找回密码验证码（支持手机号短信或绑定邮箱）
+     */
+    @TokenIgnore
+    @Operation(summary = "发送找回密码验证码")
+    @PostMapping("/resetCode")
+    public R resetCode(@RequestBody LoginParam param) {
+        return R.ok(userLoginService.sendResetCode(
+            param == null ? null : param.getMode(),
+            param == null ? null : param.getPhone(),
+            param == null ? null : param.getEmail()
+        ));
+    }
+
+    /**
+     * 重置登录密码并登录（成功后直接签发永久 token）
+     */
+    @TokenIgnore
+    @Operation(summary = "重置登录密码并登录")
+    @PostMapping("/resetPassword")
+    public R resetPassword(@RequestBody LoginParam param) {
+        HpwtopPreconditions.checkEmpty(param, "请求参数不能为空");
+        String code = param.getSmsCode() != null && !param.getSmsCode().isBlank()
+            ? param.getSmsCode()
+            : param.getCode();
+        String newPassword = param.getNewPassword() != null && !param.getNewPassword().isBlank()
+            ? param.getNewPassword()
+            : param.getPassword();
+        return R.ok(userLoginService.resetPassword(
+            param.getMode(),
+            param.getPhone(),
+            param.getEmail(),
+            code,
+            newPassword
+        ));
     }
 }

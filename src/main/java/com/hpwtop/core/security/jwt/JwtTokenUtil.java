@@ -53,6 +53,20 @@ public class JwtTokenUtil implements Serializable {
     }
 
     /**
+     * 规范化 Authorization 请求头，兼容直接传 token 与 Bearer 前缀
+     */
+    public String normalizeToken(String rawToken) {
+        if (StrUtil.isBlank(rawToken)) {
+            return null;
+        }
+        String trimmed = rawToken.trim();
+        if (trimmed.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            trimmed = trimmed.substring(7).trim();
+        }
+        return StrUtil.isBlank(trimmed) ? null : trimmed;
+    }
+
+    /**
      * 生成令牌
      *
      * @param tokenInfo 保存的用户信息
@@ -65,6 +79,35 @@ public class JwtTokenUtil implements Serializable {
                 .setPayload("created", new Date());
         tokenInfo.forEach(jwt::setPayload);
         return jwt.sign();
+    }
+
+    /**
+     * 生成永久有效令牌（默认永不过期，除非主动退出登录撤销）
+     *
+     * @param tokenInfo 保存的用户信息
+     * @return 永久令牌
+     */
+    public String generatePermanentToken(Map<String, Object> tokenInfo) {
+        tokenInfo.put("isRefresh", false);
+        tokenInfo.put("permanent", true);
+        if (!tokenInfo.containsKey("jti") || ObjectUtil.isEmpty(tokenInfo.get("jti"))) {
+            tokenInfo.put("jti", StrUtil.uuid().replaceAll("-", ""));
+        }
+        JWT jwt = JWT.create().setKey(getTokenSecret().getBytes())
+                .setPayload("created", new Date());
+        tokenInfo.forEach(jwt::setPayload);
+        return jwt.sign();
+    }
+
+    /**
+     * 判断是否为永久有效令牌
+     */
+    public boolean isPermanentToken(JWT jwt) {
+        if (jwt == null) {
+            return false;
+        }
+        Object permanent = jwt.getPayload("permanent");
+        return Boolean.TRUE.equals(permanent) || "true".equalsIgnoreCase(String.valueOf(permanent));
     }
 
     /**
@@ -111,6 +154,10 @@ public class JwtTokenUtil implements Serializable {
      */
     public Boolean isTokenExpired(String token) {
         try {
+            JWT jwt = JWT.of(token);
+            if (isPermanentToken(jwt)) {
+                return false;
+            }
             JWTValidator.of(token).validateDate(DateUtil.date());
             return false;
         } catch (Exception e) {
@@ -144,9 +191,13 @@ public class JwtTokenUtil implements Serializable {
         if (ObjectUtil.isEmpty(token)) {
             return false;
         }
-        String secret = getTokenSecret();
-        boolean isValidSignature = JWTUtil.verify(token, secret.getBytes());
-        return (!isTokenExpired(token) && isValidSignature);
+        try {
+            String secret = getTokenSecret();
+            boolean isValidSignature = JWTUtil.verify(token, secret.getBytes());
+            return (!isTokenExpired(token) && isValidSignature);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -158,8 +209,12 @@ public class JwtTokenUtil implements Serializable {
         if (ObjectUtil.isEmpty(token)) {
             return false;
         }
-        String secret = getRefreshTokenSecret();
-        boolean isValidSignature = JWTUtil.verify(token, secret.getBytes());
-        return (!isTokenExpired(token) && isValidSignature);
+        try {
+            String secret = getRefreshTokenSecret();
+            boolean isValidSignature = JWTUtil.verify(token, secret.getBytes());
+            return (!isTokenExpired(token) && isValidSignature);
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

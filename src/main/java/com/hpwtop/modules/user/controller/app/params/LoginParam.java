@@ -30,5 +30,14 @@ public class LoginParam {
 
 
     /*******密码登录*******/
+    private String account;
+
     private String password;
+
+    /*******找回密码*******/
+    private String mode;
+
+    private String email;
+
+    private String newPassword;
 }
